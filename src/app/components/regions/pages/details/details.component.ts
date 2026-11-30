@@ -10,6 +10,7 @@ import {
 } from "@baw-api/resolver-common";
 import { SitesService } from "@baw-api/site/sites.service";
 import { audioRecordingMenuItems } from "@components/audio-recordings/audio-recording.menus";
+import { exportMenuItems } from "@components/exports/exports.menus";
 import {
   editRegionMenuItem,
   regionMenuItem,
@@ -49,6 +50,7 @@ export const regionMenuItemActions = [
   annotationMenuItems.search.region,
   annotationMenuItems.map.region,
   regionAnnotationsModal,
+  exportMenuItems.region,
 ];
 
 const projectKey = "project";

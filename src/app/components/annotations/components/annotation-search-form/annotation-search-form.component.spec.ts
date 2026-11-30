@@ -338,6 +338,20 @@ describe("AnnotationSearchFormComponent", () => {
       expect(sortingDropdown()).toHaveValue("created-asc");
     }));
 
+    it("should show the sorting dropdown by default", fakeAsync(() => {
+      setup();
+      expect(sortingDropdown()).toExist();
+    }));
+
+    it("should hide the sorting dropdown when sort options are disabled", fakeAsync(() => {
+      setup();
+
+      spec.setInput("showSortOptions", false);
+      spec.detectChanges();
+
+      expect(sortingDropdown()).not.toExist();
+    }));
+
     it("should pre-populate the score filter correctly", fakeAsync(() => {
       const mockLowerScore = modelData.datatype.number();
       const mockUpperScore = modelData.datatype.number();

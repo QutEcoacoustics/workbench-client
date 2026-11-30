@@ -9,6 +9,7 @@ import {
 import { siteResolvers, SitesService } from "@baw-api/site/sites.service";
 import { annotationMenuItems } from "@components/annotations/annotation.menu";
 import { audioRecordingMenuItems } from "@components/audio-recordings/audio-recording.menus";
+import { exportMenuItems } from "@components/exports/exports.menus";
 import { shallowRegionsRoute } from "@components/regions/regions.routes";
 import { reportMenuItems } from "@components/reports/reports.menu";
 import {
@@ -51,6 +52,7 @@ export const siteMenuItemActions = [
   deleteSiteModal,
   visualizeMenuItem,
   siteAnnotationsModal,
+  exportMenuItems.site,
   editSiteMenuItem,
   audioRecordingMenuItems.list.site,
   audioRecordingMenuItems.batch.site,
@@ -62,6 +64,7 @@ export const pointMenuItemActions = [
   deletePointModal,
   visualizeMenuItem,
   pointAnnotationsModal,
+  exportMenuItems.siteAndRegion,
   editPointMenuItem,
   audioRecordingMenuItems.list.siteAndRegion,
   audioRecordingMenuItems.batch.siteAndRegion,

@@ -95,6 +95,7 @@ export class AnnotationSearchFormComponent implements OnInit {
   public readonly searchParametersChange = output<AnnotationSearchParameters>();
 
   public readonly showVerificationOptions = input<boolean>(true);
+  public readonly showSortOptions = input<boolean>(true);
 
   private readonly recordingsTypeahead = viewChild<
     TypeaheadInputComponent<AudioRecording>

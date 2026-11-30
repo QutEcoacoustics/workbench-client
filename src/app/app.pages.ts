@@ -7,6 +7,7 @@ import { citizenSciencePageComponents } from "@components/citizen-science/citize
 import { dataRequestPageComponents } from "@components/data-request/data-request.pages";
 import { harvestPageComponents } from "@components/harvest/harvest.pages";
 import { reportsPageComponents } from "@components/reports/reports.pages";
+import { exportsPageComponents } from "@components/exports/exports.pages";
 import { annotationPageComponents } from "@components/annotations/annotation.pages";
 import { importAnnotationsPageComponents } from "@components/import-annotations/import-annotations.pages";
 import { libraryPageComponents } from "@components/library/library.pages";
@@ -43,6 +44,7 @@ export const appPageComponents: Type<PageComponent>[] = [
   dataRequestPageComponents,
   harvestPageComponents,
   reportsPageComponents,
+  exportsPageComponents,
   annotationPageComponents,
   importAnnotationsPageComponents,
   libraryPageComponents,

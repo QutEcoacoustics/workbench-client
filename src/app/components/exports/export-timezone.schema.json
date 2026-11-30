@@ -1,0 +1,16 @@
+{
+  "fields": [
+    {
+      "key": "forcedTimezone",
+      "id": "export-forced-timezone",
+      "type": "timezone",
+      "props": {
+        "label": "Timezone",
+        "required": false,
+        "attributes": {
+          "aria-describedby": "export-timezone-help"
+        }
+      }
+    }
+  ]
+}
