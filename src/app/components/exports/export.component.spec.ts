@@ -2,6 +2,8 @@ import { HttpTestingController } from "@angular/common/http/testing";
 import { ApplicationRef, Component, input, output } from "@angular/core";
 import { fakeAsync } from "@angular/core/testing";
 import { Router } from "@angular/router";
+import { ShallowAudioEventsService } from "@baw-api/audio-event/audio-events.service";
+import { Meta } from "@baw-api/baw-api.service";
 import { provideMockBawApi } from "@baw-api/provide-baw-ApiMock";
 import { AnnotationSearchFormComponent } from "@components/annotations/components/annotation-search-form/annotation-search-form.component";
 import { AnnotationSearchParameters } from "@components/annotations/components/annotation-search-form/annotationSearchParameters";
@@ -17,18 +19,30 @@ import {
 import { pointAnnotationsModal } from "@components/sites/points.modals";
 import { siteAnnotationsModal } from "@components/sites/sites.modals";
 import { PermissionLevel } from "@interfaces/apiInterfaces";
+import { AudioEvent } from "@models/AudioEvent";
+import { Annotation } from "@models/data/Annotation";
 import { Project } from "@models/Project";
 import { Region } from "@models/Region";
 import { Site } from "@models/Site";
-import { createRoutingFactory, SpectatorRouting } from "@ngneat/spectator";
+import {
+  createRoutingFactory,
+  mockProvider,
+  SpectatorRouting,
+  SpyObject,
+} from "@ngneat/spectator";
 import { FormlyModule } from "@ngx-formly/core";
+import { AnnotationService } from "@services/models/annotations/annotation.service";
+import { AnnotationEventCardComponent } from "@shared/audio-event-card/annotation-event-card.component";
 import { formlyConfig } from "@shared/formly/custom-inputs.module";
+import { IconsModule } from "@shared/icons/icons.module";
+import { generateAudioEvent } from "@test/fakes/AudioEvent";
 import { generateBawApiError } from "@test/fakes/BawApiError";
 import { generateProject } from "@test/fakes/Project";
 import { generateRegion } from "@test/fakes/Region";
 import { generateSite } from "@test/fakes/Site";
 import { selectFromTypeahead } from "@test/helpers/html";
 import { assertPageInfo } from "@test/helpers/pageRoute";
+import { of, throwError } from "rxjs";
 import { AnnotationExportComponent } from "./export.component";
 
 // ng-mocks' MockComponent cannot mock the annotation search forms signal based
@@ -37,25 +51,48 @@ import { AnnotationExportComponent } from "./export.component";
 class AnnotationSearchFormStubComponent {
   public readonly searchParameters =
     input.required<AnnotationSearchParameters>();
-  public readonly showSortOptions = input<boolean>(true);
   public readonly searchParametersChange = output<AnnotationSearchParameters>();
+}
+
+// Real annotation cards render spectrograms, which are not needed to test the
+// preview.
+@Component({ selector: "baw-annotation-event-card", template: "" })
+class AnnotationEventCardStubComponent {
+  public readonly annotation = input.required<Annotation>();
 }
 
 describe("AnnotationExportComponent", () => {
   let spec: SpectatorRouting<AnnotationExportComponent>;
   let project: Project;
   let searchParameters: AnnotationSearchParameters;
+  let audioEventsSpy: SpyObject<ShallowAudioEventsService>;
 
   const createComponent = createRoutingFactory({
     component: AnnotationExportComponent,
-    imports: [FormlyModule.forRoot(formlyConfig)],
-    providers: [provideMockBawApi()],
+    imports: [FormlyModule.forRoot(formlyConfig), IconsModule],
+    providers: [
+      provideMockBawApi(),
+      mockProvider(AnnotationService, {
+        show: async (audioEvent: AudioEvent) =>
+          ({ id: audioEvent.id }) as unknown as Annotation,
+      }),
+    ],
     overrideComponents: [
       [
         AnnotationExportComponent,
         {
-          remove: { imports: [AnnotationSearchFormComponent] },
-          add: { imports: [AnnotationSearchFormStubComponent] },
+          remove: {
+            imports: [
+              AnnotationSearchFormComponent,
+              AnnotationEventCardComponent,
+            ],
+          },
+          add: {
+            imports: [
+              AnnotationSearchFormStubComponent,
+              AnnotationEventCardStubComponent,
+            ],
+          },
         },
       ],
     ],
@@ -63,13 +100,14 @@ describe("AnnotationExportComponent", () => {
 
   interface SetupOptions {
     failProject?: boolean;
+    noProject?: boolean;
     region?: Region;
     site?: Site;
   }
 
   function setup(
     projectData: Partial<ConstructorParameters<typeof Project>[0]> = {},
-    { failProject = false, region, site }: SetupOptions = {},
+    { failProject = false, noProject = false, region, site }: SetupOptions = {},
   ): void {
     project = new Project(
       generateProject({
@@ -95,6 +133,11 @@ describe("AnnotationExportComponent", () => {
       searchParameters: { model: searchParameters },
     };
 
+    if (noProject) {
+      delete resolvers["project"];
+      delete data["project"];
+    }
+
     if (region) {
       resolvers["region"] = "resolver";
       data["region"] = { model: region };
@@ -111,7 +154,19 @@ describe("AnnotationExportComponent", () => {
       data: { resolvers, ...data },
     });
 
+    audioEventsSpy = spec.inject(ShallowAudioEventsService);
+    audioEventsSpy.filter.and.callFake(() => of(generateAudioEvents(3, 3)));
+
     spec.detectChanges();
+  }
+
+  function generateAudioEvents(count: number, total: number): AudioEvent[] {
+    return Array.from({ length: count }, () => {
+      const audioEvent = new AudioEvent(generateAudioEvent());
+      const metadata: Meta = { paging: { page: 1, items: 24, total } };
+      audioEvent.addMetadata(metadata);
+      return audioEvent;
+    });
   }
 
   const searchForm = () => spec.query(AnnotationSearchFormStubComponent)!;
@@ -120,8 +175,8 @@ describe("AnnotationExportComponent", () => {
   const camtrapSection = () =>
     spec.query<HTMLElement>("[aria-labelledby='camtrap-dp-heading']");
   const nameInput = () => spec.query<HTMLInputElement>("#export-name-input")!;
-  const obfuscateLocationsInput = () =>
-    spec.query<HTMLInputElement>("#obfuscate-locations-input")!;
+  const preciseCoordinatesInput = () =>
+    spec.query<HTMLInputElement>("#precise-coordinates-input")!;
   const contributorFieldsets = () =>
     spec.queryAll<HTMLFieldSetElement>("fieldset.contributor");
   const addContributorButton = () =>
@@ -140,6 +195,21 @@ describe("AnnotationExportComponent", () => {
   const generateButton = () =>
     spec.query<HTMLButtonElement>("#generate-export-button")!;
   const announcement = () => spec.query<HTMLElement>("[aria-live='polite']")!;
+  const sectionToggle = (title: string) =>
+    spec.query<HTMLButtonElement>(`button[aria-label$='${title}']`)!;
+  const previewCards = () => spec.queryAll(AnnotationEventCardStubComponent);
+  const previewSummary = () => spec.query("#preview-summary");
+
+  // Resolves the annotation service promises and renders the results.
+  async function waitForPreview(): Promise<void> {
+    await spec.fixture.whenStable();
+    spec.detectChanges();
+  }
+
+  async function expandPreview(): Promise<void> {
+    spec.click(sectionToggle("Preview"));
+    await waitForPreview();
+  }
 
   function selectFormat(value: "csv" | "camtrapDp"): void {
     spec.selectOption(formatSelect(), value);
@@ -150,7 +220,7 @@ describe("AnnotationExportComponent", () => {
     return spec.component.camtrapDpForm;
   }
 
-  assertPageInfo(AnnotationExportComponent, "Export");
+  assertPageInfo(AnnotationExportComponent, "Export Annotations");
 
   describe("navigation", () => {
     const actionLists = [
@@ -267,12 +337,6 @@ describe("AnnotationExportComponent", () => {
       expect(parameters.routeSiteModel).toBe(point);
     });
 
-    it("should hide the sort options in the annotation search form", () => {
-      setup();
-
-      expect(searchForm().showSortOptions()).toBeFalse();
-    });
-
     it("should update the query parameters when the filters change", () => {
       setup();
       // createRoutingFactory already spies on the routers navigate method
@@ -287,6 +351,228 @@ describe("AnnotationExportComponent", () => {
       expect(navigateSpy).toHaveBeenCalledOnceWith([], {
         queryParams: newParameters.toQueryParams(),
       });
+    });
+  });
+
+  describe("sections", () => {
+    it("should render the annotation search and export parameters sections", () => {
+      setup();
+
+      const headings = spec.queryAll("baw-collapsible-section h3");
+
+      expect(headings.map((heading) => heading.textContent?.trim())).toEqual([
+        "Annotation Search",
+        "Export Parameters",
+      ]);
+    });
+
+    it("should expand the annotation search section by default", () => {
+      setup();
+
+      expect(sectionToggle("Annotation Search")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+    });
+
+    it("should collapse the annotation search section", () => {
+      setup();
+
+      spec.click(sectionToggle("Annotation Search"));
+
+      expect(sectionToggle("Annotation Search")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+    });
+
+    it("should collapse the preview subsection by default", () => {
+      setup();
+
+      expect(sectionToggle("Preview")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+    });
+
+    it("should show the preview as a subsection below the filters", () => {
+      setup();
+
+      const section = spec.query("#export-annotation-search-content")!;
+      const filters = section.querySelector("baw-annotation-search-form");
+      const previewHeading = section.querySelector(
+        "baw-collapsible-section h4",
+      );
+
+      expect(filters).toExist();
+      expect(previewHeading).toHaveText("Preview");
+      expect(
+        filters!.compareDocumentPosition(previewHeading!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("should expand the export parameters section by default", () => {
+      setup();
+
+      expect(sectionToggle("Export Parameters")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+    });
+
+    it("should show the export settings in the export parameters section", () => {
+      setup();
+
+      const section = spec.query("#export-parameters-content")!;
+
+      expect(section.querySelector("#export-format-input")).toExist();
+      expect(
+        section.querySelector("[aria-labelledby='camtrap-dp-heading']"),
+      ).toExist();
+    });
+  });
+
+  describe("preview", () => {
+    it("should not request annotations while the preview is collapsed", () => {
+      setup();
+
+      expect(audioEventsSpy.filter).not.toHaveBeenCalled();
+    });
+
+    it("should request the filtered annotations when the preview is expanded", async () => {
+      setup();
+
+      await expandPreview();
+
+      const { filter, sorting } = searchParameters.toFilter();
+      expect(audioEventsSpy.filter).toHaveBeenCalledOnceWith({
+        filter,
+        sorting,
+        paging: { page: 1, items: 24 },
+        projection: { add: ["verificationSummary"] },
+      });
+    });
+
+    it("should show an annotation card for each result", async () => {
+      setup();
+
+      await expandPreview();
+
+      expect(previewCards()).toHaveLength(3);
+      expect(previewSummary()).toHaveText("Displaying 3 of all 3 annotations.");
+    });
+
+    it("should show a message when there are no annotations", async () => {
+      setup();
+      audioEventsSpy.filter.and.callFake(() => of([]));
+
+      await expandPreview();
+
+      expect(previewCards()).toHaveLength(0);
+      expect(spec.query(".no-results-message")).toHaveText(
+        "No annotations found.",
+      );
+    });
+
+    it("should not request annotations again when it is re-expanded", async () => {
+      setup();
+      await expandPreview();
+
+      spec.click(sectionToggle("Preview"));
+      await expandPreview();
+
+      expect(audioEventsSpy.filter).toHaveBeenCalledTimes(1);
+    });
+
+    it("should reload the first page when the filters change", async () => {
+      setup();
+      await expandPreview();
+      const newParameters = new AnnotationSearchParameters({
+        routeProjectId: project.id,
+        tags: "1,2",
+      });
+
+      searchForm().searchParametersChange.emit(newParameters);
+      await waitForPreview();
+
+      expect(audioEventsSpy.filter).toHaveBeenCalledTimes(2);
+      expect(audioEventsSpy.filter.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({
+          filter: newParameters.toFilter().filter,
+          paging: { page: 1, items: 24 },
+        }),
+      );
+    });
+
+    it("should wait until the preview is expanded to load changed filters", async () => {
+      setup();
+      const newParameters = new AnnotationSearchParameters({
+        routeProjectId: project.id,
+        tags: "1,2",
+      });
+
+      searchForm().searchParametersChange.emit(newParameters);
+      expect(audioEventsSpy.filter).not.toHaveBeenCalled();
+
+      await expandPreview();
+
+      expect(audioEventsSpy.filter).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ filter: newParameters.toFilter().filter }),
+      );
+    });
+
+    it("should not show pagination for a single page of results", async () => {
+      setup();
+
+      await expandPreview();
+
+      expect(spec.query("ngb-pagination")).not.toExist();
+    });
+
+    it("should load the selected page of results", async () => {
+      setup();
+      audioEventsSpy.filter.and.callFake(() => of(generateAudioEvents(24, 50)));
+      await expandPreview();
+
+      const pageTwoLink = spec
+        .queryAll<HTMLAnchorElement>("ngb-pagination a.page-link")
+        .find((link) => link.textContent?.trim() === "2");
+      spec.click(pageTwoLink!);
+      await waitForPreview();
+
+      expect(audioEventsSpy.filter.calls.mostRecent().args[0].paging).toEqual({
+        page: 2,
+        items: 24,
+      });
+    });
+
+    it("should limit the number of page links for many pages of results", async () => {
+      setup();
+      audioEventsSpy.filter.and.callFake(() =>
+        of(generateAudioEvents(24, 2400)),
+      );
+
+      await expandPreview();
+
+      const pageLinks = spec
+        .queryAll<HTMLAnchorElement>("ngb-pagination a.page-link")
+        .map((link) => link.textContent?.trim())
+        .filter((text) => /^\d+$/.test(text ?? ""));
+      // The nearby pages, followed by an ellipsis and the last page.
+      expect(pageLinks).toEqual(["1", "2", "3", "100"]);
+    });
+
+    it("should show an error when the annotations cannot be loaded", async () => {
+      setup();
+      audioEventsSpy.filter.and.callFake(() =>
+        throwError(() => generateBawApiError()),
+      );
+
+      await expandPreview();
+
+      expect(spec.query("baw-error-handler")).toExist();
+      expect(previewCards()).toHaveLength(0);
     });
   });
 
@@ -380,53 +666,51 @@ describe("AnnotationExportComponent", () => {
     });
   });
 
-  describe("location obfuscation", () => {
-    it("should render the obfuscation option as a switch", () => {
-      setup({ accessLevel: PermissionLevel.owner });
+  describe("precise coordinates", () => {
+    it("should render precise coordinates as a described checkbox", () => {
+      setup();
 
-      expect(obfuscateLocationsInput()).toHaveAttribute("role", "switch");
-      expect(obfuscateLocationsInput()).toHaveAttribute(
+      expect(preciseCoordinatesInput()).toHaveAttribute("type", "checkbox");
+      expect(preciseCoordinatesInput()).not.toHaveAttribute("role", "switch");
+      expect(preciseCoordinatesInput()).toHaveAttribute(
         "aria-describedby",
-        "obfuscate-locations-help",
+        "precise-coordinates-help",
+      );
+      expect(spec.query("label[for='precise-coordinates-input']")).toHaveText(
+        "Precise coordinates",
       );
     });
 
-    it("should not obfuscate locations by default for a project owner", () => {
-      setup({ accessLevel: PermissionLevel.owner });
+    it("should not include precise coordinates by default", () => {
+      setup();
 
-      expect(obfuscateLocationsInput().checked).toBeFalse();
-      expect(obfuscateLocationsInput().disabled).toBeFalse();
-      expect(form().controls.obfuscateLocations.value).toBeFalse();
+      expect(preciseCoordinatesInput().checked).toBeFalse();
+      expect(form().controls.preciseCoordinates.value).toBeFalse();
     });
 
-    it("should let a project owner obfuscate locations", () => {
-      setup({ accessLevel: PermissionLevel.owner });
-
-      spec.click(obfuscateLocationsInput());
-
-      expect(form().controls.obfuscateLocations.value).toBeTrue();
-    });
-
-    [PermissionLevel.reader, PermissionLevel.writer].forEach((accessLevel) => {
-      it(`should always obfuscate locations for a ${accessLevel}`, () => {
+    [
+      PermissionLevel.reader,
+      PermissionLevel.writer,
+      PermissionLevel.owner,
+    ].forEach((accessLevel) => {
+      it(`should let a ${accessLevel} select precise coordinates`, () => {
         setup({ accessLevel });
 
-        expect(obfuscateLocationsInput().checked).toBeTrue();
-        expect(obfuscateLocationsInput().disabled).toBeTrue();
-        expect(spec.query("#obfuscate-locations-help")).toHaveText(
-          "Only project owners can export locations without obfuscation.",
-        );
+        spec.click(preciseCoordinatesInput());
+
+        expect(preciseCoordinatesInput().disabled).toBeFalse();
+        expect(form().controls.preciseCoordinates.value).toBeTrue();
       });
     });
 
-    it("should keep locations obfuscated for a reader after switching formats", () => {
-      setup({ accessLevel: PermissionLevel.reader });
+    it("should keep precise coordinates after switching formats", () => {
+      setup();
+      spec.click(preciseCoordinatesInput());
 
       selectFormat("csv");
       selectFormat("camtrapDp");
 
-      expect(obfuscateLocationsInput().checked).toBeTrue();
-      expect(obfuscateLocationsInput().disabled).toBeTrue();
+      expect(preciseCoordinatesInput().checked).toBeTrue();
     });
   });
 
@@ -662,6 +946,17 @@ describe("AnnotationExportComponent", () => {
   it("should not render the page when the project fails to resolve", () => {
     setup({}, { failProject: true });
 
+    expect(spec.query("h1")).not.toExist();
+  });
+
+  it("should log an error and not render the page when the route has no project", () => {
+    const consoleErrorSpy = spyOn(console, "error");
+
+    setup({}, { noProject: true });
+
+    expect(consoleErrorSpy).toHaveBeenCalledOnceWith(
+      "No project was found in the route",
+    );
     expect(spec.query("h1")).not.toExist();
   });
 });

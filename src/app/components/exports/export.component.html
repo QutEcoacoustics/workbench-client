@@ -5,355 +5,414 @@
     format to export them in.
   </p>
 
-  <section aria-labelledby="export-filters-heading">
-    <h2 id="export-filters-heading" class="fs-4">Filters</h2>
-
-    @if (searchParameters(); as parameters) {
+  <baw-collapsible-section
+    sectionTitle="Annotation Search"
+    contentId="export-annotation-search-content"
+    [headingLevel]="3"
+    [expanded]="annotationSearchExpanded()"
+    (expandedChange)="annotationSearchExpanded.set($event)"
+  >
+    <div class="mt-2">
       <baw-annotation-search-form
-        [searchParameters]="parameters"
-        [showSortOptions]="false"
+        [searchParameters]="searchParameters()"
         (searchParametersChange)="updateSearchParameters($event)"
       />
-    }
-  </section>
+    </div>
+
+    <baw-collapsible-section
+      class="d-block mt-3"
+      sectionTitle="Preview"
+      contentId="export-preview-content"
+      [headingLevel]="4"
+      [expanded]="previewExpanded()"
+      (expandedChange)="updatePreviewExpanded($event)"
+    >
+      <div class="mt-2">
+        @if (previewResults().error; as error) {
+          <baw-error-handler [error]="error" />
+        } @else {
+          @if (previewLoading()) {
+            <baw-loading />
+          }
+
+          <div [hidden]="previewLoading()">
+            <p id="preview-summary">
+              Displaying
+              <span class="fw-bold">{{
+                previewResults().annotations.length
+              }}</span>
+              of
+              <span class="fw-bold">all {{ previewResults().total }}</span>
+              annotations.
+            </p>
+
+            @if (previewResults().annotations.length === 0) {
+              <p class="no-results-message">No annotations found.</p>
+            } @else {
+              <div class="annotations-grid my-2">
+                @for (
+                  annotation of previewResults().annotations;
+                  track $index
+                ) {
+                  <baw-annotation-event-card [annotation]="annotation" />
+                }
+              </div>
+            }
+
+            @if (previewResults().total > previewPageSize) {
+              <ngb-pagination
+                class="d-flex justify-content-center mt-4"
+                [collectionSize]="previewResults().total"
+                [pageSize]="previewPageSize"
+                [maxSize]="3"
+                [rotate]="true"
+                [page]="previewPage()"
+                (pageChange)="updatePreviewPage($event)"
+              />
+            }
+          </div>
+        }
+      </div>
+    </baw-collapsible-section>
+  </baw-collapsible-section>
 
   <hr />
 
-  <section aria-labelledby="export-format-heading">
-    <h2 id="export-format-heading" class="fs-4">Format</h2>
-
-    <label for="export-format-input" class="form-label">Export format</label>
-    <select
-      id="export-format-input"
-      class="form-select"
-      aria-describedby="export-format-help"
-      (change)="updateFormat($any($event.target).value)"
-    >
-      @for (option of formatOptions; track option.value) {
-        <option [value]="option.value" [selected]="option.value === format()">
-          {{ option.label }}
-        </option>
-      }
-    </select>
-
-    <div id="export-format-help" class="form-text">
-      @if (format() === "csv") {
-        A CSV file of the filtered annotations. CSV exports are not available
-        yet.
-      } @else {
-        A Camtrap DP data package of the filtered annotations, with the settings
-        below.
-      }
-    </div>
-  </section>
-
-  @if (format() === "camtrapDp") {
-    <section
-      class="mt-4"
-      aria-labelledby="camtrap-dp-heading"
-      [formGroup]="camtrapDpForm"
-    >
-      <h2 id="camtrap-dp-heading" class="fs-4">Camtrap DP settings</h2>
-
-      <div class="mb-3">
-        <label for="export-name-input" class="form-label">Name *</label>
-        <input
-          id="export-name-input"
-          type="text"
-          class="form-control"
-          formControlName="name"
-          required
-          [attr.maxlength]="nameMaxLength"
-          [class.is-invalid]="isInvalid(camtrapDpForm.controls.name)"
-          [attr.aria-invalid]="isInvalid(camtrapDpForm.controls.name)"
-          aria-describedby="export-name-error"
-        />
-        <div id="export-name-error" class="invalid-feedback">
-          @if (camtrapDpForm.controls.name.hasError("required")) {
-            A name is required.
-          } @else if (camtrapDpForm.controls.name.hasError("minlength")) {
-            The name must be at least {{ nameMinLength }} characters.
-          } @else if (camtrapDpForm.controls.name.hasError("maxlength")) {
-            The name must be at most {{ nameMaxLength }} characters.
-          }
-        </div>
-      </div>
-
-      <div class="form-check form-switch mb-3">
-        <input
-          id="obfuscate-locations-input"
-          class="form-check-input"
-          type="checkbox"
-          role="switch"
-          formControlName="obfuscateLocations"
-          aria-describedby="obfuscate-locations-help"
-        />
-        <label for="obfuscate-locations-input" class="form-check-label">
-          Obfuscate locations
-        </label>
-        <div id="obfuscate-locations-help" class="form-text mt-0">
-          @if (isProjectOwner()) {
-            Turn off to include precise site locations. Only project owners can
-            export precise locations.
-          } @else {
-            Only project owners can export locations without obfuscation.
-          }
-        </div>
-      </div>
-
-      <fieldset class="mb-3" formArrayName="contributors">
-        <legend class="form-label fs-6">Contributors</legend>
-        <p id="contributors-help" class="form-text mt-0">
-          At least one contributor is required.
-        </p>
-
-        @for (
-          contributor of contributors.controls;
-          track contributor;
-          let index = $index
-        ) {
-          <fieldset
-            class="contributor border rounded p-3 mb-2"
-            [formGroupName]="index"
-          >
-            <legend class="fs-6 fw-semibold float-none w-auto px-1 mb-0">
-              Contributor {{ index + 1 }}
-            </legend>
-
-            <div class="row g-2">
-              <div class="col-md-6">
-                <label
-                  class="form-label"
-                  [for]="'contributor-' + index + '-name-input'"
-                >
-                  Name *
-                </label>
-                <input
-                  #contributorNameInput
-                  type="text"
-                  class="form-control"
-                  formControlName="name"
-                  required
-                  [id]="'contributor-' + index + '-name-input'"
-                  [class.is-invalid]="isInvalid(contributor.controls.name)"
-                  [attr.aria-invalid]="isInvalid(contributor.controls.name)"
-                  [attr.aria-describedby]="
-                    'contributor-' + index + '-name-error'
-                  "
-                />
-                <div
-                  class="invalid-feedback"
-                  [id]="'contributor-' + index + '-name-error'"
-                >
-                  A name is required.
-                </div>
-              </div>
-
-              <div class="col-md-6">
-                <label
-                  class="form-label"
-                  [for]="'contributor-' + index + '-organization-input'"
-                >
-                  Organisation
-                </label>
-                <input
-                  type="text"
-                  class="form-control"
-                  formControlName="organization"
-                  [id]="'contributor-' + index + '-organization-input'"
-                />
-              </div>
-
-              <div class="col-md-6">
-                <label
-                  class="form-label"
-                  [for]="'contributor-' + index + '-email-input'"
-                >
-                  Email
-                </label>
-                <input
-                  type="email"
-                  class="form-control"
-                  formControlName="email"
-                  [id]="'contributor-' + index + '-email-input'"
-                  [class.is-invalid]="isInvalid(contributor.controls.email)"
-                  [attr.aria-invalid]="isInvalid(contributor.controls.email)"
-                  [attr.aria-describedby]="
-                    'contributor-' + index + '-email-error'
-                  "
-                />
-                <div
-                  class="invalid-feedback"
-                  [id]="'contributor-' + index + '-email-error'"
-                >
-                  Enter a valid email address.
-                </div>
-              </div>
-
-              <div class="col-md-6">
-                <label
-                  class="form-label"
-                  [for]="'contributor-' + index + '-path-input'"
-                >
-                  Website
-                </label>
-                <input
-                  type="url"
-                  class="form-control"
-                  formControlName="path"
-                  placeholder="https://"
-                  [id]="'contributor-' + index + '-path-input'"
-                  [class.is-invalid]="isInvalid(contributor.controls.path)"
-                  [attr.aria-invalid]="isInvalid(contributor.controls.path)"
-                  [attr.aria-describedby]="
-                    'contributor-' + index + '-path-error'
-                  "
-                />
-                <div
-                  class="invalid-feedback"
-                  [id]="'contributor-' + index + '-path-error'"
-                >
-                  Enter a full web address starting with https://
-                </div>
-              </div>
-
-              <div class="col-md-6">
-                <label
-                  class="form-label"
-                  [for]="'contributor-' + index + '-role-input'"
-                >
-                  Role
-                </label>
-                <select
-                  class="form-select"
-                  formControlName="role"
-                  [id]="'contributor-' + index + '-role-input'"
-                >
-                  @for (option of roleOptions; track option.value) {
-                    <option [value]="option.value">{{ option.label }}</option>
-                  }
-                </select>
-              </div>
-            </div>
-
-            <div class="d-flex justify-content-end mt-2">
-              <button
-                type="button"
-                class="remove-contributor-button btn btn-sm btn-outline-danger"
-                [disabled]="contributors.length <= 1"
-                [attr.aria-label]="'Remove contributor ' + (index + 1)"
-                (click)="removeContributor(index)"
-              >
-                Remove contributor
-              </button>
-            </div>
-          </fieldset>
-        }
-
-        <button
-          #addContributorButton
-          type="button"
-          class="add-contributor-button btn btn-sm btn-outline-primary"
-          (click)="addContributor()"
-        >
-          Add contributor
-        </button>
-
-        <div class="visually-hidden" aria-live="polite">
-          {{ contributorAnnouncement() }}
-        </div>
-      </fieldset>
-
-      <fieldset
-        class="mb-3"
-        aria-describedby="capture-method-help capture-method-error"
+  <baw-collapsible-section
+    sectionTitle="Export Parameters"
+    contentId="export-parameters-content"
+    [headingLevel]="3"
+    [expanded]="exportParametersExpanded()"
+    (expandedChange)="exportParametersExpanded.set($event)"
+  >
+    <div class="mt-2">
+      <label for="export-format-input" class="form-label">Export format</label>
+      <select
+        id="export-format-input"
+        class="form-select"
+        aria-describedby="export-format-help"
+        (change)="updateFormat($any($event.target).value)"
       >
-        <legend class="form-label fs-6">Capture method *</legend>
+        @for (option of formatOptions; track option.value) {
+          <option [value]="option.value" [selected]="option.value === format()">
+            {{ option.label }}
+          </option>
+        }
+      </select>
 
-        @for (option of captureMethodOptions; track option.value) {
-          <div class="form-check form-check-inline">
-            <input
-              class="form-check-input"
-              type="checkbox"
-              [id]="'capture-method-' + option.value + '-input'"
-              [checked]="isCaptureMethodSelected(option.value)"
-              [class.is-invalid]="
-                isInvalid(camtrapDpForm.controls.projectCaptureMethod)
-              "
-              (change)="
-                toggleCaptureMethod(option.value, $any($event.target).checked)
-              "
-            />
-            <label
-              class="form-check-label"
-              [for]="'capture-method-' + option.value + '-input'"
+      <div id="export-format-help" class="form-text">
+        @if (format() === "csv") {
+          A CSV file of the filtered annotations. CSV exports are not available
+          yet.
+        } @else {
+          A CamtrapDP data package of the filtered annotations, with the
+          settings below.
+        }
+      </div>
+    </div>
+
+    @if (format() === "camtrapDp") {
+      <section
+        class="mt-4"
+        aria-labelledby="camtrap-dp-heading"
+        [formGroup]="camtrapDpForm"
+      >
+        <h4 id="camtrap-dp-heading" class="fs-5">Camtrap DP settings</h4>
+
+        <div class="mb-3">
+          <label for="export-name-input" class="form-label">Name *</label>
+          <input
+            id="export-name-input"
+            type="text"
+            class="form-control"
+            formControlName="name"
+            required
+            [attr.maxlength]="nameMaxLength"
+            [class.is-invalid]="isInvalid(camtrapDpForm.controls.name)"
+            [attr.aria-invalid]="isInvalid(camtrapDpForm.controls.name)"
+            aria-describedby="export-name-error"
+          />
+          <div id="export-name-error" class="invalid-feedback">
+            @if (camtrapDpForm.controls.name.hasError("required")) {
+              A name is required.
+            } @else if (camtrapDpForm.controls.name.hasError("minlength")) {
+              The name must be at least {{ nameMinLength }} characters.
+            } @else if (camtrapDpForm.controls.name.hasError("maxlength")) {
+              The name must be at most {{ nameMaxLength }} characters.
+            }
+          </div>
+        </div>
+
+        <div class="form-check mb-3">
+          <input
+            id="precise-coordinates-input"
+            class="form-check-input"
+            type="checkbox"
+            formControlName="preciseCoordinates"
+            aria-describedby="precise-coordinates-help"
+          />
+          <label for="precise-coordinates-input" class="form-check-label">
+            Precise coordinates
+          </label>
+          <div id="precise-coordinates-help" class="form-text mt-0">
+            Only project owners can export precise coordinates.
+          </div>
+        </div>
+
+        <fieldset class="mb-3" formArrayName="contributors">
+          <legend class="form-label fs-6">Contributors</legend>
+          <p id="contributors-help" class="form-text mt-0">
+            At least one contributor is required.
+          </p>
+
+          @for (
+            contributor of contributors.controls;
+            track contributor;
+            let index = $index
+          ) {
+            <fieldset
+              class="contributor border rounded p-3 mb-2"
+              [formGroupName]="index"
             >
-              {{ option.label }}
-            </label>
-          </div>
-        }
+              <legend class="fs-6 fw-semibold float-none w-auto px-1 mb-0">
+                Contributor {{ index + 1 }}
+              </legend>
 
-        <div id="capture-method-help" class="form-text">
-          How the audio in this project was recorded. Select all that apply.
-        </div>
-        @if (isInvalid(camtrapDpForm.controls.projectCaptureMethod)) {
-          <div id="capture-method-error" class="invalid-feedback d-block">
-            Select at least one capture method.
-          </div>
-        }
-      </fieldset>
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <label
+                    class="form-label"
+                    [for]="'contributor-' + index + '-name-input'"
+                  >
+                    Name *
+                  </label>
+                  <input
+                    #contributorNameInput
+                    type="text"
+                    class="form-control"
+                    formControlName="name"
+                    required
+                    [id]="'contributor-' + index + '-name-input'"
+                    [class.is-invalid]="isInvalid(contributor.controls.name)"
+                    [attr.aria-invalid]="isInvalid(contributor.controls.name)"
+                    [attr.aria-describedby]="
+                      'contributor-' + index + '-name-error'
+                    "
+                  />
+                  <div
+                    class="invalid-feedback"
+                    [id]="'contributor-' + index + '-name-error'"
+                  >
+                    A name is required.
+                  </div>
+                </div>
 
-      <div class="mb-3">
-        <label for="sampling-design-input" class="form-label">
-          Sampling design
-        </label>
-        <select
-          id="sampling-design-input"
-          class="form-select"
-          formControlName="projectSamplingDesign"
+                <div class="col-md-6">
+                  <label
+                    class="form-label"
+                    [for]="'contributor-' + index + '-organization-input'"
+                  >
+                    Organisation
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    formControlName="organization"
+                    [id]="'contributor-' + index + '-organization-input'"
+                  />
+                </div>
+
+                <div class="col-md-6">
+                  <label
+                    class="form-label"
+                    [for]="'contributor-' + index + '-email-input'"
+                  >
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    class="form-control"
+                    formControlName="email"
+                    [id]="'contributor-' + index + '-email-input'"
+                    [class.is-invalid]="isInvalid(contributor.controls.email)"
+                    [attr.aria-invalid]="isInvalid(contributor.controls.email)"
+                    [attr.aria-describedby]="
+                      'contributor-' + index + '-email-error'
+                    "
+                  />
+                  <div
+                    class="invalid-feedback"
+                    [id]="'contributor-' + index + '-email-error'"
+                  >
+                    Enter a valid email address.
+                  </div>
+                </div>
+
+                <div class="col-md-6">
+                  <label
+                    class="form-label"
+                    [for]="'contributor-' + index + '-path-input'"
+                  >
+                    Website
+                  </label>
+                  <input
+                    type="url"
+                    class="form-control"
+                    formControlName="path"
+                    placeholder="https://"
+                    [id]="'contributor-' + index + '-path-input'"
+                    [class.is-invalid]="isInvalid(contributor.controls.path)"
+                    [attr.aria-invalid]="isInvalid(contributor.controls.path)"
+                    [attr.aria-describedby]="
+                      'contributor-' + index + '-path-error'
+                    "
+                  />
+                  <div
+                    class="invalid-feedback"
+                    [id]="'contributor-' + index + '-path-error'"
+                  >
+                    Enter a full web address starting with https://
+                  </div>
+                </div>
+
+                <div class="col-md-6">
+                  <label
+                    class="form-label"
+                    [for]="'contributor-' + index + '-role-input'"
+                  >
+                    Role
+                  </label>
+                  <select
+                    class="form-select"
+                    formControlName="role"
+                    [id]="'contributor-' + index + '-role-input'"
+                  >
+                    @for (option of roleOptions; track option.value) {
+                      <option [value]="option.value">{{ option.label }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end mt-2">
+                <button
+                  type="button"
+                  class="remove-contributor-button btn btn-sm btn-outline-danger"
+                  [disabled]="contributors.length <= 1"
+                  [attr.aria-label]="'Remove contributor ' + (index + 1)"
+                  (click)="removeContributor(index)"
+                >
+                  Remove contributor
+                </button>
+              </div>
+            </fieldset>
+          }
+
+          <button
+            #addContributorButton
+            type="button"
+            class="add-contributor-button btn btn-sm btn-outline-primary"
+            (click)="addContributor()"
+          >
+            Add contributor
+          </button>
+
+          <div class="visually-hidden" aria-live="polite">
+            {{ contributorAnnouncement() }}
+          </div>
+        </fieldset>
+
+        <fieldset
+          class="mb-3"
+          aria-describedby="capture-method-help capture-method-error"
         >
-          @for (option of samplingDesignOptions; track option.value) {
-            <option [value]="option.value">{{ option.label }}</option>
-          }
-        </select>
-      </div>
+          <legend class="form-label fs-6">Capture method *</legend>
 
-      <div class="mb-3">
-        <formly-form
-          [form]="camtrapDpForm.controls.timezone"
-          [fields]="timezoneFields"
-          [model]="timezoneModel"
-        />
-        <div id="export-timezone-help" class="form-text">
-          Optional. Leave empty to use each site's own timezone. Sites without a
-          timezone are exported in UTC.
-        </div>
-      </div>
-
-      <div class="form-check mb-3">
-        <input
-          id="emit-project-license-input"
-          class="form-check-input"
-          type="checkbox"
-          formControlName="emitProjectLicense"
-          aria-describedby="emit-project-license-help"
-        />
-        <label for="emit-project-license-input" class="form-check-label">
-          Include the project licence in the export
-        </label>
-        <div id="emit-project-license-help" class="form-text mt-0">
-          @if (!projectLicense()) {
-            This project does not have a licence.
-          } @else if (canEmitLicense()) {
-            The project licence is {{ projectLicense() }}.
-          } @else {
-            This project has a custom licence, which cannot be included in a
-            Camtrap DP export.
+          @for (option of captureMethodOptions; track option.value) {
+            <div class="form-check form-check-inline">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                [id]="'capture-method-' + option.value + '-input'"
+                [checked]="isCaptureMethodSelected(option.value)"
+                [class.is-invalid]="
+                  isInvalid(camtrapDpForm.controls.projectCaptureMethod)
+                "
+                (change)="
+                  toggleCaptureMethod(option.value, $any($event.target).checked)
+                "
+              />
+              <label
+                class="form-check-label"
+                [for]="'capture-method-' + option.value + '-input'"
+              >
+                {{ option.label }}
+              </label>
+            </div>
           }
+
+          <div id="capture-method-help" class="form-text">
+            How the audio in this project was recorded. Select all that apply.
+          </div>
+          @if (isInvalid(camtrapDpForm.controls.projectCaptureMethod)) {
+            <div id="capture-method-error" class="invalid-feedback d-block">
+              Select at least one capture method.
+            </div>
+          }
+        </fieldset>
+
+        <div class="mb-3">
+          <label for="sampling-design-input" class="form-label">
+            Sampling design
+          </label>
+          <select
+            id="sampling-design-input"
+            class="form-select"
+            formControlName="projectSamplingDesign"
+          >
+            @for (option of samplingDesignOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
         </div>
-      </div>
-    </section>
-  }
+
+        <div class="mb-3">
+          <formly-form
+            [form]="camtrapDpForm.controls.timezone"
+            [fields]="timezoneFields"
+            [model]="timezoneModel"
+          />
+          <div id="export-timezone-help" class="form-text">
+            Optional. Leave empty to use each site's own timezone. Sites without
+            a timezone are exported in UTC.
+          </div>
+        </div>
+
+        <div class="form-check mb-3">
+          <input
+            id="emit-project-license-input"
+            class="form-check-input"
+            type="checkbox"
+            formControlName="emitProjectLicense"
+            aria-describedby="emit-project-license-help"
+          />
+          <label for="emit-project-license-input" class="form-check-label">
+            Include the project licence in the export
+          </label>
+          <div id="emit-project-license-help" class="form-text mt-0">
+            @if (!projectLicense()) {
+              This project does not have a licence.
+            } @else if (canEmitLicense()) {
+              The project licence is {{ projectLicense() }}.
+            } @else {
+              This project has a custom licence, which cannot be included in a
+              Camtrap DP export.
+            }
+          </div>
+        </div>
+      </section>
+    }
+  </baw-collapsible-section>
 
   <div
     class="d-flex flex-wrap justify-content-end align-items-center gap-3 mt-3"

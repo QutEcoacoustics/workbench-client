@@ -21,6 +21,7 @@ import {
 } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { RenderMode } from "@angular/ssr";
+import { ShallowAudioEventsService } from "@baw-api/audio-event/audio-events.service";
 import { projectResolvers } from "@baw-api/project/projects.service";
 import { regionResolvers } from "@baw-api/region/regions.service";
 import {
@@ -36,29 +37,32 @@ import {
   exportMenuItems,
 } from "@components/exports/exports.menus";
 import { ExportRoute } from "@components/exports/exports.routes";
-import { projectMenuItemActions } from "@components/projects/pages/details/details.component";
-import { regionMenuItemActions } from "@components/regions/pages/details/details.component";
-import {
-  pointMenuItemActions,
-  siteMenuItemActions,
-} from "@components/sites/pages/details/details.component";
+import { BawApiError } from "@helpers/custom-errors/baw-api-error";
 import { PageComponent } from "@helpers/page/pageComponent";
 import { IPageInfo } from "@helpers/page/pageInfo";
-import {
-  hasRequiredAccessLevelOrHigher,
-  PermissionLevel,
-} from "@interfaces/apiInterfaces";
-import {
-  licenseWidgetMenuItem,
-  permissionsWidgetMenuItem,
-} from "@menu/widget.menus";
+import { AudioEvent } from "@models/AudioEvent";
+import { Annotation } from "@models/data/Annotation";
 import { AssociationInjector } from "@models/ImplementsInjector";
 import { Project } from "@models/Project";
 import { Region } from "@models/Region";
 import { Site } from "@models/Site";
+import { CollapsibleSectionComponent } from "@components/reports/components/collapsible-section/collapsible-section.component";
+import { NgbPagination } from "@ng-bootstrap/ng-bootstrap";
 import { FormlyFieldConfig, FormlyModule } from "@ngx-formly/core";
 import { ASSOCIATION_INJECTOR } from "@services/association-injector/association-injector.tokens";
-import { List } from "immutable";
+import { AnnotationService } from "@services/models/annotations/annotation.service";
+import { AnnotationEventCardComponent } from "@shared/audio-event-card/annotation-event-card.component";
+import { ErrorHandlerComponent } from "@shared/error-handler/error-handler.component";
+import { LoadingComponent } from "@shared/loading/loading.component";
+import {
+  catchError,
+  from,
+  Observable,
+  of,
+  Subject,
+  switchMap,
+  takeUntil,
+} from "rxjs";
 import timezoneSchema from "./export-timezone.schema.json";
 import {
   CamtrapDpCaptureMethod,
@@ -91,7 +95,7 @@ interface ContributorControls {
 
 interface CamtrapDpControls {
   name: FormControl<string>;
-  obfuscateLocations: FormControl<boolean>;
+  preciseCoordinates: FormControl<boolean>;
   contributors: FormArray<FormGroup<ContributorControls>>;
   projectCaptureMethod: FormControl<CamtrapDpCaptureMethod[]>;
   projectSamplingDesign: FormControl<CamtrapDpSamplingDesign>;
@@ -103,11 +107,29 @@ interface TimezoneModel {
   forcedTimezone: string | null;
 }
 
+interface PreviewPage {
+  annotations: Annotation[];
+  total: number;
+  error: BawApiError | null;
+}
+
+const previewPageSize = 24;
+
 @Component({
   selector: "baw-annotation-export",
   templateUrl: "./export.component.html",
+  styleUrl: "./export.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AnnotationSearchFormComponent, ReactiveFormsModule, FormlyModule],
+  imports: [
+    AnnotationSearchFormComponent,
+    AnnotationEventCardComponent,
+    CollapsibleSectionComponent,
+    ErrorHandlerComponent,
+    FormlyModule,
+    LoadingComponent,
+    NgbPagination,
+    ReactiveFormsModule,
+  ],
 })
 class AnnotationExportComponent extends PageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -115,6 +137,8 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly associationInjector: AssociationInjector =
     inject(ASSOCIATION_INJECTOR);
+  private readonly audioEventsApi = inject(ShallowAudioEventsService);
+  private readonly annotationService = inject(AnnotationService);
 
   private readonly contributorNameInputs = viewChildren<
     ElementRef<HTMLInputElement>
@@ -129,6 +153,7 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   protected readonly samplingDesignOptions = samplingDesignOptions;
   protected readonly nameMinLength = nameMinLength;
   protected readonly nameMaxLength = nameMaxLength;
+  protected readonly previewPageSize = previewPageSize;
 
   protected readonly failure = signal(false);
   protected readonly project = signal<Project | null>(null);
@@ -139,17 +164,24 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   protected readonly format = signal<ExportFormat>("camtrapDp");
   protected readonly contributorAnnouncement = signal("");
 
+  protected readonly annotationSearchExpanded = signal(true);
+  protected readonly previewExpanded = signal(false);
+  protected readonly exportParametersExpanded = signal(true);
+  protected readonly previewLoading = signal(false);
+  protected readonly previewPage = signal(1);
+  protected readonly previewResults = signal<PreviewPage>({
+    annotations: [],
+    total: 0,
+    error: null,
+  });
+  private readonly previewRequests = new Subject<void>();
+
+  private previewOutdated = true;
+
   /** The most specific model that the export is scoped to by the route. */
   protected readonly scopeModel = computed(
     () => this.site() ?? this.region() ?? this.project(),
   );
-
-  protected readonly isProjectOwner = computed(() => {
-    const accessLevel = this.project()?.accessLevel;
-    return accessLevel
-      ? hasRequiredAccessLevelOrHigher(PermissionLevel.owner, accessLevel)
-      : false;
-  });
 
   protected readonly projectLicense = computed(
     () => this.project()?.license ?? null,
@@ -172,7 +204,7 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
         Validators.maxLength(nameMaxLength),
       ],
     }),
-    obfuscateLocations: new FormControl(false, { nonNullable: true }),
+    preciseCoordinates: new FormControl(false, { nonNullable: true }),
     contributors: new FormArray([this.createContributor()], {
       validators: [Validators.required],
     }),
@@ -196,7 +228,13 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
       return;
     }
 
-    const project = models[projectKey] as Project;
+    const project = models[projectKey] as Project | undefined;
+    if (!project) {
+      console.error("No project was found in the route");
+      this.failure.set(true);
+      return;
+    }
+
     const region = (models[regionKey] as Region | undefined) ?? null;
     const site = (models[siteKey] as Site | undefined) ?? null;
     const searchParameters = models[
@@ -222,7 +260,19 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
     this.camtrapDpForm.controls.name.setValue(
       (project.name ?? "").slice(0, nameMaxLength),
     );
-    this.applyPermissionRules();
+    this.applyLicenseRule();
+
+    // switchMap cancels any request that is still in progress, so that a slow
+    // response cannot replace the results of newer filters.
+    this.previewRequests
+      .pipe(
+        switchMap(() => this.fetchPreview()),
+        takeUntil(this.unsubscribe),
+      )
+      .subscribe((results) => {
+        this.previewResults.set(results);
+        this.previewLoading.set(false);
+      });
   }
 
   protected get contributors(): FormArray<FormGroup<ContributorControls>> {
@@ -232,6 +282,27 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   protected updateSearchParameters(model: AnnotationSearchParameters): void {
     this.searchParameters.set(model);
     this.router.navigate([], { queryParams: model.toQueryParams() });
+
+    this.previewPage.set(1);
+    this.previewOutdated = true;
+    if (this.previewExpanded()) {
+      this.loadPreview();
+    }
+  }
+
+  protected updatePreviewExpanded(expanded: boolean): void {
+    this.previewExpanded.set(expanded);
+
+    // The preview is only loaded once the section is expanded because
+    // rendering the annotation cards (and their spectrograms) is expensive.
+    if (expanded && this.previewOutdated) {
+      this.loadPreview();
+    }
+  }
+
+  protected updatePreviewPage(page: number): void {
+    this.previewPage.set(page);
+    this.loadPreview();
   }
 
   protected updateFormat(format: ExportFormat): void {
@@ -242,7 +313,7 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
     // are restored when the user switches back to Camtrap DP.
     if (format === "camtrapDp") {
       this.camtrapDpForm.enable({ emitEvent: false });
-      this.applyPermissionRules();
+      this.applyLicenseRule();
     } else {
       this.camtrapDpForm.disable({ emitEvent: false });
     }
@@ -307,6 +378,39 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
     return control.invalid && (control.touched || control.dirty);
   }
 
+  private loadPreview(): void {
+    this.previewOutdated = false;
+    this.previewLoading.set(true);
+    this.previewRequests.next();
+  }
+
+  private fetchPreview(): Observable<PreviewPage> {
+    const { filter, sorting } = this.searchParameters()!.toFilter();
+
+    return this.audioEventsApi
+      .filter({
+        filter,
+        sorting,
+        paging: { page: this.previewPage(), items: previewPageSize },
+        projection: { add: ["verificationSummary"] },
+      })
+      .pipe(
+        switchMap((audioEvents) => from(this.toPreviewPage(audioEvents))),
+        catchError((error: BawApiError) =>
+          of({ annotations: [], total: 0, error }),
+        ),
+      );
+  }
+
+  private async toPreviewPage(audioEvents: AudioEvent[]): Promise<PreviewPage> {
+    const annotations = await Promise.all(
+      audioEvents.map((audioEvent) => this.annotationService.show(audioEvent)),
+    );
+    const total = audioEvents[0]?.getMetadata()?.paging?.total ?? 0;
+
+    return { annotations, total, error: null };
+  }
+
   private createContributor(): FormGroup<ContributorControls> {
     return new FormGroup<ContributorControls>({
       name: new FormControl("", {
@@ -329,14 +433,7 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   }
 
   /** Re-run after enabling the form, because enabling it re-enables every field. */
-  private applyPermissionRules(): void {
-    // Locations are always obfuscated for users who are not project owners.
-    const obfuscateLocations = this.camtrapDpForm.controls.obfuscateLocations;
-    if (!this.isProjectOwner()) {
-      obfuscateLocations.setValue(true);
-      obfuscateLocations.disable({ emitEvent: false });
-    }
-
+  private applyLicenseRule(): void {
     const emitProjectLicense = this.camtrapDpForm.controls.emitProjectLicense;
     if (!this.canEmitLicense()) {
       emitProjectLicense.setValue(false);
@@ -345,30 +442,18 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   }
 }
 
-const menuItemActions = {
-  project: projectMenuItemActions,
-  region: regionMenuItemActions,
-  site: siteMenuItemActions,
-  siteAndRegion: pointMenuItemActions,
-} satisfies Record<ExportRoute, unknown[]>;
-
 function getPageInfo(subRoute: ExportRoute): IPageInfo {
   return {
     pageRoute: exportMenuItems[subRoute],
     category: exportCategories[subRoute],
-    menus: {
-      actions: List(menuItemActions[subRoute]),
-      actionWidgets: List([permissionsWidgetMenuItem, licenseWidgetMenuItem]),
-    },
     resolvers: {
       [projectKey]: projectResolvers.show,
       [regionKey]: regionResolvers.showOptional,
       [siteKey]: siteResolvers.showOptional,
       [searchParametersKey]: annotationSearchParametersResolvers.showOptional,
     },
-    // We use client rendering because the location obfuscation option and the
-    // "have not been verified by me" filter depend on the logged in user, which
-    // is not known during SSR.
+    // We use client rendering because the "have not been verified by me" filter
+    // depends on the logged in user, which is not known during SSR.
     renderMode: RenderMode.Client,
   };
 }

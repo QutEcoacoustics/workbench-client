@@ -11,7 +11,7 @@ export type ExportMenuRoutes = Record<ExportRoute, MenuRoute>;
 function makeExportCategory(subRoute: ExportRoute): Category {
   return {
     icon: ["fas", "file-export"],
-    label: "Export",
+    label: "Export Annotations",
     route: exportRoute[subRoute],
   };
 }
@@ -22,7 +22,7 @@ function makeExportMenuItem(
 ): MenuRoute {
   return menuRoute({
     icon: ["fas", "file-export"],
-    label: "Export",
+    label: "Export Annotations",
     tooltip: () => "Export annotations",
     route: exportRoute[subRoute],
     predicate: isLoggedInPredicate,
