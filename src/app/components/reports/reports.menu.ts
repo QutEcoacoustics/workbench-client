@@ -3,7 +3,7 @@ import { regionMenuItem } from "@components/regions/regions.menus";
 import { pointMenuItem } from "@components/sites/points.menus";
 import { siteMenuItem } from "@components/sites/sites.menus";
 import { Category, MenuRoute, menuRoute } from "@interfaces/menusInterfaces";
-import { isWorkInProgressPredicate } from "src/app/app.menus";
+
 import {
   ReportRoute,
   eventReportRoute,
@@ -37,7 +37,6 @@ function makeViewEventReportMenuItem(
     label: "Annotation Report",
     tooltip: () => "Annotation report",
     route: eventReportRoute[subRoute],
-    predicate: isWorkInProgressPredicate,
     parent,
   });
 }
@@ -51,7 +50,6 @@ function makeNewEventReportMenuItem(
     label: "New Annotation Report",
     tooltip: () => "New annotation report",
     route: newEventReportRoute[subRoute],
-    predicate: isWorkInProgressPredicate,
     parent,
   });
 }
