@@ -1,27 +1,16 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
-  Injector,
   OnInit,
   signal,
-  viewChild,
-  viewChildren,
 } from "@angular/core";
-import {
-  AbstractControl,
-  FormArray,
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from "@angular/forms";
+import { AbstractControl, FormGroup } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { RenderMode } from "@angular/ssr";
 import { ShallowAudioEventsService } from "@baw-api/audio-event/audio-events.service";
+import { Filters } from "@baw-api/baw-api.service";
 import { projectResolvers } from "@baw-api/project/projects.service";
 import { regionResolvers } from "@baw-api/region/regions.service";
 import {
@@ -37,6 +26,7 @@ import {
   exportMenuItems,
 } from "@components/exports/exports.menus";
 import { ExportRoute } from "@components/exports/exports.routes";
+import { CollapsibleSectionComponent } from "@components/reports/components/collapsible-section/collapsible-section.component";
 import { BawApiError } from "@helpers/custom-errors/baw-api-error";
 import { PageComponent } from "@helpers/page/pageComponent";
 import { IPageInfo } from "@helpers/page/pageInfo";
@@ -46,7 +36,6 @@ import { AssociationInjector } from "@models/ImplementsInjector";
 import { Project } from "@models/Project";
 import { Region } from "@models/Region";
 import { Site } from "@models/Site";
-import { CollapsibleSectionComponent } from "@components/reports/components/collapsible-section/collapsible-section.component";
 import { NgbPagination } from "@ng-bootstrap/ng-bootstrap";
 import { FormlyFieldConfig, FormlyModule } from "@ngx-formly/core";
 import { ASSOCIATION_INJECTOR } from "@services/association-injector/association-injector.tokens";
@@ -63,16 +52,12 @@ import {
   switchMap,
   takeUntil,
 } from "rxjs";
-import timezoneSchema from "./export-timezone.schema.json";
+import schema from "./export.schema.json";
 import {
   CamtrapDpCaptureMethod,
   CamtrapDpRole,
   CamtrapDpSamplingDesign,
-  captureMethodOptions,
-  contributorRoleOptions,
   ExportFormat,
-  exportFormatOptions,
-  samplingDesignOptions,
 } from "./exportOptions";
 
 const projectKey = "project";
@@ -80,31 +65,38 @@ const regionKey = "region";
 const siteKey = "site";
 const searchParametersKey = "searchParameters";
 
-/** The backend validates export names to be between 2 and 255 characters. */
-const nameMinLength = 2;
+/** The backend validates export names to be at most 255 characters. */
 const nameMaxLength = 255;
-const maxEmittableLicenseLength = 32;
 
-interface ContributorControls {
-  name: FormControl<string>;
-  organization: FormControl<string>;
-  email: FormControl<string>;
-  path: FormControl<string>;
-  role: FormControl<CamtrapDpRole>;
+interface ExportContributor {
+  title?: string; // name of the person
+  organization?: string;
+  email?: string;
+  path?: string;
+  role?: CamtrapDpRole;
 }
 
-interface CamtrapDpControls {
-  name: FormControl<string>;
-  preciseCoordinates: FormControl<boolean>;
-  contributors: FormArray<FormGroup<ContributorControls>>;
-  projectCaptureMethod: FormControl<CamtrapDpCaptureMethod[]>;
-  projectSamplingDesign: FormControl<CamtrapDpSamplingDesign>;
-  emitProjectLicense: FormControl<boolean>;
-  timezone: FormGroup;
-}
-
-interface TimezoneModel {
-  forcedTimezone: string | null;
+/** The export form model. Its keys mirror the export API request. */
+interface ExportFormModel {
+  exportType?: ExportFormat;
+  name?: string;
+  /**
+   * Set from the annotation search form. The field has no formly type, so
+   * formly stores the value but does not render anything for it.
+   */
+  filter?: Filters<AudioEvent>["filter"];
+  /**
+   * Sent to the API as `obfuscate_locations: !preciseCoordinates`. The API
+   * rejects precise coordinates for non-owners.
+   */
+  preciseCoordinates?: boolean;
+  options?: {
+    contributors?: ExportContributor[];
+    projectCaptureMethod?: CamtrapDpCaptureMethod[];
+    projectSamplingDesign?: CamtrapDpSamplingDesign;
+    forcedTimezone?: string | null;
+    emitProjectLicense?: boolean;
+  };
 }
 
 interface PreviewPage {
@@ -121,38 +113,23 @@ const previewPageSize = 24;
   styleUrl: "./export.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AnnotationSearchFormComponent,
     AnnotationEventCardComponent,
+    AnnotationSearchFormComponent,
     CollapsibleSectionComponent,
     ErrorHandlerComponent,
     FormlyModule,
     LoadingComponent,
     NgbPagination,
-    ReactiveFormsModule,
   ],
 })
 class AnnotationExportComponent extends PageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly injector = inject(Injector);
   private readonly associationInjector: AssociationInjector =
     inject(ASSOCIATION_INJECTOR);
   private readonly audioEventsApi = inject(ShallowAudioEventsService);
   private readonly annotationService = inject(AnnotationService);
 
-  private readonly contributorNameInputs = viewChildren<
-    ElementRef<HTMLInputElement>
-  >("contributorNameInput");
-  private readonly addContributorButton = viewChild<
-    ElementRef<HTMLButtonElement>
-  >("addContributorButton");
-
-  protected readonly formatOptions = exportFormatOptions;
-  protected readonly roleOptions = contributorRoleOptions;
-  protected readonly captureMethodOptions = captureMethodOptions;
-  protected readonly samplingDesignOptions = samplingDesignOptions;
-  protected readonly nameMinLength = nameMinLength;
-  protected readonly nameMaxLength = nameMaxLength;
   protected readonly previewPageSize = previewPageSize;
 
   protected readonly failure = signal(false);
@@ -161,8 +138,6 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   protected readonly site = signal<Site | null>(null);
   protected readonly searchParameters =
     signal<AnnotationSearchParameters | null>(null);
-  protected readonly format = signal<ExportFormat>("camtrapDp");
-  protected readonly contributorAnnouncement = signal("");
 
   protected readonly annotationSearchExpanded = signal(true);
   protected readonly previewExpanded = signal(false);
@@ -183,42 +158,14 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
     () => this.site() ?? this.region() ?? this.project(),
   );
 
-  protected readonly projectLicense = computed(
-    () => this.project()?.license ?? null,
+  public readonly exportForm = new FormGroup<Record<string, AbstractControl>>(
+    {},
   );
-
-  protected readonly canEmitLicense = computed(
-    () => (this.projectLicense()?.length ?? 0) <= maxEmittableLicenseLength,
-  );
-
-  protected readonly timezoneFields: FormlyFieldConfig[] =
-    timezoneSchema.fields;
-  protected readonly timezoneModel: TimezoneModel = { forcedTimezone: null };
-
-  public readonly camtrapDpForm = new FormGroup<CamtrapDpControls>({
-    name: new FormControl("", {
-      nonNullable: true,
-      validators: [
-        Validators.required,
-        Validators.minLength(nameMinLength),
-        Validators.maxLength(nameMaxLength),
-      ],
-    }),
-    preciseCoordinates: new FormControl(false, { nonNullable: true }),
-    contributors: new FormArray([this.createContributor()], {
-      validators: [Validators.required],
-    }),
-    projectCaptureMethod: new FormControl<CamtrapDpCaptureMethod[]>([], {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
-    projectSamplingDesign: new FormControl<CamtrapDpSamplingDesign>(
-      "simpleRandom",
-      { nonNullable: true },
-    ),
-    emitProjectLicense: new FormControl(false, { nonNullable: true }),
-    timezone: new FormGroup({}),
-  });
+  // formly mutates its field configs, so each page gets its own copy
+  protected readonly exportFields = (
+    structuredClone(schema.fields) as FormlyFieldConfig[]
+  ).map(keepValuesWhenHidden);
+  protected exportModel: ExportFormModel = {};
 
   public ngOnInit(): void {
     const models = retrieveResolvers(this.route.snapshot.data as IPageInfo);
@@ -257,10 +204,11 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
     this.site.set(site);
     this.searchParameters.set(searchParameters);
 
-    this.camtrapDpForm.controls.name.setValue(
-      (project.name ?? "").slice(0, nameMaxLength),
-    );
-    this.applyLicenseRule();
+    this.exportModel = {
+      name: (project.name ?? "").slice(0, nameMaxLength),
+      filter: searchParameters.toFilter().filter,
+      options: { contributors: [{}] },
+    };
 
     // switchMap cancels any request that is still in progress, so that a slow
     // response cannot replace the results of newer filters.
@@ -275,13 +223,10 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
       });
   }
 
-  protected get contributors(): FormArray<FormGroup<ContributorControls>> {
-    return this.camtrapDpForm.controls.contributors;
-  }
-
   protected updateSearchParameters(model: AnnotationSearchParameters): void {
     this.searchParameters.set(model);
     this.router.navigate([], { queryParams: model.toQueryParams() });
+    this.exportForm.get("filter")?.setValue(model.toFilter().filter);
 
     this.previewPage.set(1);
     this.previewOutdated = true;
@@ -303,79 +248,6 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   protected updatePreviewPage(page: number): void {
     this.previewPage.set(page);
     this.loadPreview();
-  }
-
-  protected updateFormat(format: ExportFormat): void {
-    this.format.set(format);
-
-    // Disabled controls are excluded from validation, so hidden Camtrap DP
-    // settings cannot invalidate a CSV export. Values are kept so that they
-    // are restored when the user switches back to Camtrap DP.
-    if (format === "camtrapDp") {
-      this.camtrapDpForm.enable({ emitEvent: false });
-      this.applyLicenseRule();
-    } else {
-      this.camtrapDpForm.disable({ emitEvent: false });
-    }
-  }
-
-  protected isCaptureMethodSelected(method: CamtrapDpCaptureMethod): boolean {
-    return this.camtrapDpForm.controls.projectCaptureMethod.value.includes(
-      method,
-    );
-  }
-
-  protected toggleCaptureMethod(
-    method: CamtrapDpCaptureMethod,
-    selected: boolean,
-  ): void {
-    const control = this.camtrapDpForm.controls.projectCaptureMethod;
-    const current = control.value.filter((value) => value !== method);
-
-    // We preserve the option order so that the value is predictable.
-    const next = selected ? [...current, method] : current;
-    control.setValue(
-      this.captureMethodOptions
-        .map((option) => option.value)
-        .filter((value) => next.includes(value)),
-    );
-    control.markAsTouched();
-  }
-
-  protected addContributor(): void {
-    this.contributors.push(this.createContributor());
-    this.contributorAnnouncement.set(
-      `Contributor ${this.contributors.length} added`,
-    );
-
-    afterNextRender(
-      () => this.contributorNameInputs().at(-1)?.nativeElement.focus(),
-      { injector: this.injector },
-    );
-  }
-
-  protected removeContributor(index: number): void {
-    if (this.contributors.length <= 1) {
-      return;
-    }
-
-    this.contributors.removeAt(index);
-    this.contributorAnnouncement.set(`Contributor ${index + 1} removed`);
-
-    const focusIndex = Math.max(0, index - 1);
-    afterNextRender(
-      () => {
-        const target =
-          this.contributorNameInputs().at(focusIndex) ??
-          this.addContributorButton();
-        target?.nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
-  }
-
-  protected isInvalid(control: AbstractControl): boolean {
-    return control.invalid && (control.touched || control.dirty);
   }
 
   private loadPreview(): void {
@@ -410,36 +282,22 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
 
     return { annotations, total, error: null };
   }
+}
 
-  private createContributor(): FormGroup<ContributorControls> {
-    return new FormGroup<ContributorControls>({
-      name: new FormControl("", {
-        nonNullable: true,
-        validators: [Validators.required],
-      }),
-      organization: new FormControl("", { nonNullable: true }),
-      email: new FormControl("", {
-        nonNullable: true,
-        validators: [Validators.email],
-      }),
-      path: new FormControl("", {
-        nonNullable: true,
-        validators: [Validators.pattern(/^https:\/\/\S+$/)],
-      }),
-      role: new FormControl<CamtrapDpRole>("contributor", {
-        nonNullable: true,
-      }),
-    });
+/**
+ * formly clears the value of a field when it is hidden. We keep the values of
+ * the Camtrap DP settings while CSV is selected, so that they are restored
+ * when the user switches back to Camtrap DP.
+ */
+function keepValuesWhenHidden(field: FormlyFieldConfig): FormlyFieldConfig {
+  field.resetOnHide = false;
+  field.fieldGroup?.forEach(keepValuesWhenHidden);
+
+  if (field.fieldArray) {
+    keepValuesWhenHidden(field.fieldArray as FormlyFieldConfig);
   }
 
-  /** Re-run after enabling the form, because enabling it re-enables every field. */
-  private applyLicenseRule(): void {
-    const emitProjectLicense = this.camtrapDpForm.controls.emitProjectLicense;
-    if (!this.canEmitLicense()) {
-      emitProjectLicense.setValue(false);
-      emitProjectLicense.disable({ emitEvent: false });
-    }
-  }
+  return field;
 }
 
 function getPageInfo(subRoute: ExportRoute): IPageInfo {

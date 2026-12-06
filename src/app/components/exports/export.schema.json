@@ -1,0 +1,198 @@
+{
+  "fields": [
+    {
+      "key": "exportType",
+      "id": "export-format",
+      "type": "select",
+      "defaultValue": "camtrap_dp",
+      "props": {
+        "label": "Export format",
+        "required": true,
+        "options": [
+          { "value": "camtrap_dp", "label": "Camtrap DP" },
+          { "value": "csv", "label": "CSV" }
+        ]
+      },
+      "expressions": {
+        "props.description": "model.exportType === 'csv' ? 'A CSV file of the filtered annotations. CSV exports are not available yet.' : 'A Camtrap DP data package of the filtered annotations, with the settings below.'"
+      }
+    },
+    {
+      "key": "filter",
+      "props": {
+        "description": "The filter built by the annotation search form, which is not part of this form. The export page sets the value when the filters change. This field has no type, so formly stores the value without rendering it."
+      }
+    },
+    {
+      "id": "export-camtrap-dp-settings",
+      "expressions": {
+        "hide": "model.exportType === 'csv'"
+      },
+      "fieldGroup": [
+        {
+          "key": "name",
+          "id": "export-name",
+          "type": "input",
+          "props": {
+            "label": "Name",
+            "required": true,
+            "minLength": 2,
+            "maxLength": 255
+          }
+        },
+        {
+          "key": "preciseCoordinates",
+          "id": "export-precise-coordinates",
+          "type": "checkbox",
+          "defaultValue": false,
+          "props": {
+            "label": "Precise coordinates",
+            "description": "Only project owners can export precise coordinates."
+          }
+        },
+        {
+          "key": "options",
+          "fieldGroup": [
+            {
+              "key": "contributors",
+              "id": "export-contributors",
+              "type": "repeat",
+              "props": {
+                "label": "Contributors",
+                "description": "At least one contributor is required.",
+                "addText": "Add contributor",
+                "minItems": 1
+              },
+              "fieldArray": {
+                "fieldGroupClassName": "row g-2",
+                "fieldGroup": [
+                  {
+                    "key": "title",
+                    "type": "input",
+                    "className": "col-md-6",
+                    "props": {
+                      "label": "Name",
+                      "required": true
+                    }
+                  },
+                  {
+                    "key": "organization",
+                    "type": "input",
+                    "className": "col-md-6",
+                    "props": {
+                      "label": "Organisation"
+                    }
+                  },
+                  {
+                    "key": "email",
+                    "type": "input",
+                    "className": "col-md-6",
+                    "props": {
+                      "label": "Email",
+                      "type": "email"
+                    },
+                    "validators": {
+                      "validation": ["email"]
+                    }
+                  },
+                  {
+                    "key": "path",
+                    "type": "input",
+                    "className": "col-md-6",
+                    "props": {
+                      "label": "Website",
+                      "type": "url",
+                      "placeholder": "https://",
+                      "pattern": "^https://\\S+$"
+                    },
+                    "validation": {
+                      "messages": {
+                        "pattern": "Enter a full web address starting with https://"
+                      }
+                    }
+                  },
+                  {
+                    "key": "role",
+                    "type": "select",
+                    "className": "col-md-6",
+                    "defaultValue": "contributor",
+                    "props": {
+                      "label": "Role",
+                      "options": [
+                        { "value": "contact", "label": "Contact" },
+                        {
+                          "value": "principalInvestigator",
+                          "label": "Principal investigator"
+                        },
+                        { "value": "rightsHolder", "label": "Rights holder" },
+                        { "value": "publisher", "label": "Publisher" },
+                        { "value": "contributor", "label": "Contributor" }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "key": "projectCaptureMethod",
+              "id": "export-capture-method",
+              "type": "multicheckbox",
+              "props": {
+                "label": "Capture method",
+                "description": "How the audio in this project was recorded. Select all that apply.",
+                "required": true,
+                "type": "array",
+                "formCheck": "inline",
+                "options": [
+                  {
+                    "value": "activityDetection",
+                    "label": "Activity detection"
+                  },
+                  { "value": "continuous", "label": "Continuous" },
+                  {
+                    "value": "recordingSchedule",
+                    "label": "Recording schedule"
+                  }
+                ]
+              }
+            },
+            {
+              "key": "projectSamplingDesign",
+              "id": "export-sampling-design",
+              "type": "select",
+              "defaultValue": "simpleRandom",
+              "props": {
+                "label": "Sampling design",
+                "options": [
+                  { "value": "simpleRandom", "label": "Simple random" },
+                  { "value": "systematicRandom", "label": "Systematic random" },
+                  { "value": "clusteredRandom", "label": "Clustered random" },
+                  { "value": "experimental", "label": "Experimental" },
+                  { "value": "targeted", "label": "Targeted" },
+                  { "value": "opportunistic", "label": "Opportunistic" }
+                ]
+              }
+            },
+            {
+              "key": "forcedTimezone",
+              "id": "export-forced-timezone",
+              "type": "timezone",
+              "props": {
+                "label": "Timezone"
+              }
+            },
+            {
+              "key": "emitProjectLicense",
+              "id": "export-emit-project-license",
+              "type": "checkbox",
+              "defaultValue": false,
+              "props": {
+                "label": "Include the project licence in the export"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { NgModule } from "@angular/core";
-import { FormsModule, ReactiveFormsModule } from "@angular/forms";
+import { FormsModule, ReactiveFormsModule, Validators } from "@angular/forms";
 import { NgbTypeaheadModule } from "@ng-bootstrap/ng-bootstrap";
 import { FormlyBootstrapModule } from "@ngx-formly/bootstrap";
 import { ConfigOption, FormlyModule } from "@ngx-formly/core";
@@ -10,6 +10,7 @@ import { HorizontalWrapperComponent } from "./horizontal-wrapper/horizontal-wrap
 import { ImageInputComponent } from "./image-input/image-input.component";
 import { LocationInputComponent } from "./location-input/location-input.component";
 import { PasswordConfirmationInputComponent } from "./password-confirmation/password-confirmation-input.component";
+import { RepeatInputComponent } from "./repeat-input/repeat-input.component";
 import { TimezoneInputComponent } from "./timezone-input/timezone-input.component";
 import { LicenseInputComponent } from "./license-input/license-input.component";
 import { LicenseInformationModalComponent } from "./modals/license-information.component";
@@ -25,12 +26,15 @@ export const formlyConfig = {
       name: "passwordConfirmation",
       component: PasswordConfirmationInputComponent,
     },
+    { name: "repeat", component: RepeatInputComponent },
   ],
   wrappers: [
     { name: "form-field-horizontal", component: HorizontalWrapperComponent },
   ],
+  validators: [{ name: "email", validation: Validators.email }],
   validationMessages: [
     { name: "required", message: "This field is required" },
+    { name: "email", message: "Enter a valid email address" },
     {
       name: "minLength",
       message: (_, field) =>
@@ -64,6 +68,7 @@ const components = [
   TimezoneInputComponent,
   LicenseInputComponent,
   LicenseInformationModalComponent,
+  RepeatInputComponent,
 ];
 
 @NgModule({

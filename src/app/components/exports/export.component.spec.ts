@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { ApplicationRef, Component, input, output } from "@angular/core";
+import { Component, input, output } from "@angular/core";
 import { fakeAsync } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { ShallowAudioEventsService } from "@baw-api/audio-event/audio-events.service";
@@ -30,10 +30,8 @@ import {
   SpectatorRouting,
   SpyObject,
 } from "@ngneat/spectator";
-import { FormlyModule } from "@ngx-formly/core";
 import { AnnotationService } from "@services/models/annotations/annotation.service";
 import { AnnotationEventCardComponent } from "@shared/audio-event-card/annotation-event-card.component";
-import { formlyConfig } from "@shared/formly/custom-inputs.module";
 import { IconsModule } from "@shared/icons/icons.module";
 import { generateAudioEvent } from "@test/fakes/AudioEvent";
 import { generateBawApiError } from "@test/fakes/BawApiError";
@@ -42,6 +40,7 @@ import { generateRegion } from "@test/fakes/Region";
 import { generateSite } from "@test/fakes/Site";
 import { selectFromTypeahead } from "@test/helpers/html";
 import { assertPageInfo } from "@test/helpers/pageRoute";
+import { testFormImports } from "@test/helpers/testbed";
 import { of, throwError } from "rxjs";
 import { AnnotationExportComponent } from "./export.component";
 
@@ -69,7 +68,7 @@ describe("AnnotationExportComponent", () => {
 
   const createComponent = createRoutingFactory({
     component: AnnotationExportComponent,
-    imports: [FormlyModule.forRoot(formlyConfig), IconsModule],
+    imports: [...testFormImports, IconsModule],
     providers: [
       provideMockBawApi(),
       mockProvider(AnnotationService, {
@@ -170,31 +169,29 @@ describe("AnnotationExportComponent", () => {
   }
 
   const searchForm = () => spec.query(AnnotationSearchFormStubComponent)!;
-  const formatSelect = () =>
-    spec.query<HTMLSelectElement>("#export-format-input")!;
-  const camtrapSection = () =>
-    spec.query<HTMLElement>("[aria-labelledby='camtrap-dp-heading']");
-  const nameInput = () => spec.query<HTMLInputElement>("#export-name-input")!;
+  const exportModel = () => spec.component["exportModel"];
+  const formatSelect = () => spec.query<HTMLSelectElement>("#export-format")!;
+  const formatDescription = () =>
+    formatSelect().parentElement!.querySelector("small");
+  const nameInput = () => spec.query<HTMLInputElement>("#export-name");
   const preciseCoordinatesInput = () =>
-    spec.query<HTMLInputElement>("#precise-coordinates-input")!;
-  const contributorFieldsets = () =>
-    spec.queryAll<HTMLFieldSetElement>("fieldset.contributor");
+    spec.query<HTMLInputElement>("#export-precise-coordinates-checkbox")!;
+  const contributorItems = () => spec.queryAll("baw-repeat-input .repeat-item");
   const addContributorButton = () =>
-    spec.query<HTMLButtonElement>(".add-contributor-button")!;
+    spec.query<HTMLButtonElement>("baw-repeat-input .add-item-button")!;
   const removeContributorButtons = () =>
-    spec.queryAll<HTMLButtonElement>(".remove-contributor-button");
-  const contributorInput = (index: number, field: string) =>
-    spec.query<HTMLInputElement>(`#contributor-${index}-${field}-input`)!;
+    spec.queryAll<HTMLButtonElement>("baw-repeat-input .remove-item-button");
   const captureMethodInput = (value: string) =>
-    spec.query<HTMLInputElement>(`#capture-method-${value}-input`)!;
+    spec.query<HTMLInputElement>(
+      `input[id^='export-capture-method'][value='${value}']`,
+    )!;
   const samplingDesignSelect = () =>
-    spec.query<HTMLSelectElement>("#sampling-design-input")!;
+    spec.query<HTMLSelectElement>("#export-sampling-design")!;
   const licenseInput = () =>
-    spec.query<HTMLInputElement>("#emit-project-license-input")!;
+    spec.query<HTMLInputElement>("#export-emit-project-license-checkbox")!;
   const timezoneField = () => spec.query<HTMLElement>("baw-timezone-input")!;
   const generateButton = () =>
     spec.query<HTMLButtonElement>("#generate-export-button")!;
-  const announcement = () => spec.query<HTMLElement>("[aria-live='polite']")!;
   const sectionToggle = (title: string) =>
     spec.query<HTMLButtonElement>(`button[aria-label$='${title}']`)!;
   const previewCards = () => spec.queryAll(AnnotationEventCardStubComponent);
@@ -211,13 +208,36 @@ describe("AnnotationExportComponent", () => {
     await waitForPreview();
   }
 
-  function selectFormat(value: "csv" | "camtrapDp"): void {
-    spec.selectOption(formatSelect(), value);
+  /** Finds a contributor's input by the text of its label. */
+  function contributorInput(index: number, label: string): HTMLInputElement {
+    const item = contributorItems()[index];
+    const labelElement = Array.from(item.querySelectorAll("label")).find(
+      (element) => element.textContent?.replace("*", "").trim() === label,
+    )!;
+    return item.querySelector<HTMLInputElement>(
+      `#${CSS.escape(labelElement.htmlFor)}`,
+    )!;
+  }
+
+  // formly re-evaluates expressions (e.g. hiding the Camtrap DP settings) once
+  // the zone is stable, so we wait for it before checking the page.
+  async function selectFormat(label: "Camtrap DP" | "CSV"): Promise<void> {
+    const select = formatSelect();
+    select.selectedIndex = Array.from(select.options).findIndex(
+      (option) => option.text.trim() === label,
+    );
+    select.dispatchEvent(new Event("change"));
+    spec.detectChanges();
+    await spec.fixture.whenStable();
     spec.detectChanges();
   }
 
+  function control(path: string) {
+    return form().get(path)!;
+  }
+
   function form() {
-    return spec.component.camtrapDpForm;
+    return spec.component.exportForm;
   }
 
   assertPageInfo(AnnotationExportComponent, "Export Annotations");
@@ -352,41 +372,63 @@ describe("AnnotationExportComponent", () => {
         queryParams: newParameters.toQueryParams(),
       });
     });
+
+    it("should add the route scoped filter to the export form", () => {
+      setup();
+
+      expect(control("filter").value).toEqual(
+        searchParameters.toFilter().filter,
+      );
+    });
+
+    it("should update the export form filter when the filters change", () => {
+      setup();
+      const newParameters = new AnnotationSearchParameters({
+        routeProjectId: project.id,
+        tags: "1,2",
+      });
+
+      searchForm().searchParametersChange.emit(newParameters);
+
+      expect(control("filter").value).toEqual(newParameters.toFilter().filter);
+      expect(exportModel().filter).toEqual(newParameters.toFilter().filter);
+    });
   });
 
   describe("sections", () => {
-    it("should render the annotation search and export parameters sections", () => {
+    it("should render the annotation filter, preview and export parameters sections", () => {
       setup();
 
       const headings = spec.queryAll("baw-collapsible-section h3");
 
       expect(headings.map((heading) => heading.textContent?.trim())).toEqual([
-        "Annotation Search",
+        "Annotation Filter",
+        "Preview",
         "Export Parameters",
       ]);
     });
 
-    it("should expand the annotation search section by default", () => {
+    it("should expand the annotation filter section by default", () => {
       setup();
 
-      expect(sectionToggle("Annotation Search")).toHaveAttribute(
+      expect(sectionToggle("Annotation Filter")).toHaveAttribute(
         "aria-expanded",
         "true",
       );
     });
 
-    it("should collapse the annotation search section", () => {
+    it("should collapse the annotation filter section", () => {
       setup();
 
-      spec.click(sectionToggle("Annotation Search"));
+      spec.click(sectionToggle("Annotation Filter"));
 
-      expect(sectionToggle("Annotation Search")).toHaveAttribute(
+      expect(sectionToggle("Annotation Filter")).toHaveAttribute(
         "aria-expanded",
         "false",
       );
     });
 
-    it("should collapse the preview subsection by default", () => {
+    it("should collapse the preview section by default", () => {
       setup();
 
       expect(sectionToggle("Preview")).toHaveAttribute(
@@ -395,19 +437,15 @@ describe("AnnotationExportComponent", () => {
       );
     });
 
-    it("should show the preview as a subsection below the filters", () => {
+    it("should show the preview section after the annotation filter section", () => {
       setup();
 
-      const section = spec.query("#export-annotation-search-content")!;
-      const filters = section.querySelector("baw-annotation-search-form");
-      const previewHeading = section.querySelector(
-        "baw-collapsible-section h4",
-      );
+      const search = spec.query("#export-annotation-search-content")!;
+      const preview = spec.query("#export-preview-content")!;
 
-      expect(filters).toExist();
-      expect(previewHeading).toHaveText("Preview");
+      expect(search).not.toContain(preview);
       expect(
-        filters!.compareDocumentPosition(previewHeading!) &
+        search.compareDocumentPosition(preview) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     });
@@ -426,10 +464,8 @@ describe("AnnotationExportComponent", () => {
 
       const section = spec.query("#export-parameters-content")!;
 
-      expect(section.querySelector("#export-format-input")).toExist();
-      expect(
-        section.querySelector("[aria-labelledby='camtrap-dp-heading']"),
-      ).toExist();
+      expect(section.querySelector("formly-form #export-format")).toExist();
+      expect(section.querySelector("formly-form #export-name")).toExist();
     });
   });
 
@@ -580,38 +616,51 @@ describe("AnnotationExportComponent", () => {
     it("should default to Camtrap DP and show its settings", () => {
       setup();
 
-      expect(formatSelect().value).toBe("camtrapDp");
-      expect(camtrapSection()).toExist();
+      expect(control("exportType").value).toBe("camtrap_dp");
+      expect(nameInput()).toExist();
     });
 
-    it("should hide the Camtrap DP settings when CSV is selected", () => {
+    it("should hide the Camtrap DP settings when CSV is selected", async () => {
       setup();
 
-      selectFormat("csv");
+      await selectFormat("CSV");
 
-      expect(camtrapSection()).not.toExist();
+      expect(control("exportType").value).toBe("csv");
+      expect(nameInput()).not.toExist();
+      expect(spec.query("baw-repeat-input")).not.toExist();
     });
 
-    it("should not let invalid Camtrap DP settings invalidate a CSV export", () => {
+    it("should explain that CSV exports are not available yet", async () => {
       setup();
-      form().controls.name.setValue("");
 
-      selectFormat("csv");
+      await selectFormat("CSV");
 
-      expect(form().invalid).toBeFalse();
+      expect(formatDescription()).toHaveText(
+        "CSV exports are not available yet.",
+      );
     });
 
-    it("should preserve Camtrap DP values when switching back from CSV", () => {
+    it("should not let invalid Camtrap DP settings invalidate a CSV export", async () => {
       setup();
-      spec.typeInElement("My export", nameInput());
+      expect(form().invalid).toBeTrue();
+
+      await selectFormat("CSV");
+
+      expect(form().valid).toBeTrue();
+    });
+
+    it("should preserve Camtrap DP values when switching back from CSV", async () => {
+      setup();
+      spec.typeInElement("My export", nameInput()!);
+      spec.typeInElement("Jane Smith", contributorInput(0, "Name"));
       spec.click(captureMethodInput("continuous"));
 
-      selectFormat("csv");
-      selectFormat("camtrapDp");
+      await selectFormat("CSV");
+      await selectFormat("Camtrap DP");
 
-      expect(nameInput().value).toBe("My export");
+      expect(nameInput()!.value).toBe("My export");
+      expect(contributorInput(0, "Name").value).toBe("Jane Smith");
       expect(captureMethodInput("continuous").checked).toBeTrue();
-      expect(form().enabled).toBeTrue();
     });
   });
 
@@ -619,7 +668,7 @@ describe("AnnotationExportComponent", () => {
     it("should prefill the name with the project name", () => {
       setup({ name: "Wet season" });
 
-      expect(nameInput().value).toBe("Wet season");
+      expect(nameInput()!.value).toBe("Wet season");
     });
 
     it("should prefill the name with the project name on the region route", () => {
@@ -628,7 +677,7 @@ describe("AnnotationExportComponent", () => {
         { region: new Region(generateRegion({ name: "Northern sites" })) },
       );
 
-      expect(nameInput().value).toBe("Wet season");
+      expect(nameInput()!.value).toBe("Wet season");
     });
 
     it("should prefill the name with the project name on the point route", () => {
@@ -638,54 +687,54 @@ describe("AnnotationExportComponent", () => {
       );
       setup({ name: "Wet season" }, { region, site: point });
 
-      expect(nameInput().value).toBe("Wet season");
+      expect(nameInput()!.value).toBe("Wet season");
     });
 
     it("should be invalid when the name is empty", () => {
       setup();
 
-      spec.typeInElement("", nameInput());
+      spec.typeInElement("", nameInput()!);
 
-      expect(form().controls.name.hasError("required")).toBeTrue();
+      expect(control("name").hasError("required")).toBeTrue();
     });
 
     it("should be invalid when the name is shorter than 2 characters", () => {
       setup();
 
-      spec.typeInElement("a", nameInput());
+      spec.typeInElement("a", nameInput()!);
 
-      expect(form().controls.name.hasError("minlength")).toBeTrue();
+      expect(control("name").hasError("minLength")).toBeTrue();
     });
 
     it("should be invalid when the name is longer than 255 characters", () => {
       setup();
 
-      form().controls.name.setValue("a".repeat(256));
+      control("name").setValue("a".repeat(256));
 
-      expect(form().controls.name.hasError("maxlength")).toBeTrue();
+      expect(control("name").hasError("maxLength")).toBeTrue();
     });
   });
 
   describe("precise coordinates", () => {
-    it("should render precise coordinates as a described checkbox", () => {
+    it("should render precise coordinates as a checkbox with a label and description", () => {
       setup();
 
       expect(preciseCoordinatesInput()).toHaveAttribute("type", "checkbox");
-      expect(preciseCoordinatesInput()).not.toHaveAttribute("role", "switch");
-      expect(preciseCoordinatesInput()).toHaveAttribute(
-        "aria-describedby",
-        "precise-coordinates-help",
-      );
-      expect(spec.query("label[for='precise-coordinates-input']")).toHaveText(
-        "Precise coordinates",
-      );
+      expect(
+        spec.query("label.form-label[for='export-precise-coordinates']"),
+      ).toHaveText("Precise coordinates");
+      expect(
+        preciseCoordinatesInput()
+          .closest("div:has(> small)")!
+          .querySelector("small"),
+      ).toHaveText("Only project owners can export precise coordinates.");
     });
 
     it("should not include precise coordinates by default", () => {
       setup();
 
       expect(preciseCoordinatesInput().checked).toBeFalse();
-      expect(form().controls.preciseCoordinates.value).toBeFalse();
+      expect(control("preciseCoordinates").value).toBeFalse();
     });
 
     [
@@ -699,16 +748,16 @@ describe("AnnotationExportComponent", () => {
         spec.click(preciseCoordinatesInput());
 
         expect(preciseCoordinatesInput().disabled).toBeFalse();
-        expect(form().controls.preciseCoordinates.value).toBeTrue();
+        expect(control("preciseCoordinates").value).toBeTrue();
       });
     });
 
-    it("should keep precise coordinates after switching formats", () => {
+    it("should keep precise coordinates after switching formats", async () => {
       setup();
       spec.click(preciseCoordinatesInput());
 
-      selectFormat("csv");
-      selectFormat("camtrapDp");
+      await selectFormat("CSV");
+      await selectFormat("Camtrap DP");
 
       expect(preciseCoordinatesInput().checked).toBeTrue();
     });
@@ -718,48 +767,26 @@ describe("AnnotationExportComponent", () => {
     it("should start with one contributor with the contributor role", () => {
       setup();
 
-      expect(contributorFieldsets()).toHaveLength(1);
-      expect(form().controls.contributors.at(0).controls.role.value).toBe(
-        "contributor",
-      );
+      expect(contributorItems()).toHaveLength(1);
+      expect(control("options.contributors.0.role").value).toBe("contributor");
     });
 
-    it("should label each contributor group", () => {
+    it("should add a contributor", () => {
       setup();
 
       spec.click(addContributorButton());
 
-      expect(contributorFieldsets()[1].querySelector("legend")).toHaveText(
-        "Contributor 2",
-      );
-      expect(removeContributorButtons()[1]).toHaveAttribute(
-        "aria-label",
-        "Remove contributor 2",
-      );
+      expect(contributorItems()).toHaveLength(2);
+      expect(control("options.contributors.1.role").value).toBe("contributor");
     });
 
-    it("should add a contributor and focus its name input", () => {
-      setup();
-
-      spec.click(addContributorButton());
-      // afterNextRender hooks are run by the application tick
-      spec.inject(ApplicationRef).tick();
-
-      expect(contributorFieldsets()).toHaveLength(2);
-      expect(document.activeElement).toBe(contributorInput(1, "name"));
-      expect(announcement()).toHaveText("Contributor 2 added");
-    });
-
-    it("should remove a contributor and focus the previous name input", () => {
+    it("should remove a contributor", () => {
       setup();
       spec.click(addContributorButton());
 
       spec.click(removeContributorButtons()[1]);
-      spec.inject(ApplicationRef).tick();
 
-      expect(contributorFieldsets()).toHaveLength(1);
-      expect(document.activeElement).toBe(contributorInput(0, "name"));
-      expect(announcement()).toHaveText("Contributor 2 removed");
+      expect(contributorItems()).toHaveLength(1);
     });
 
     it("should not allow removing the last contributor", () => {
@@ -771,27 +798,30 @@ describe("AnnotationExportComponent", () => {
     it("should require a contributor name", () => {
       setup();
 
-      spec.typeInElement("", contributorInput(0, "name"));
-      spec.blur(contributorInput(0, "name"));
+      spec.typeInElement("", contributorInput(0, "Name"));
+      spec.blur(contributorInput(0, "Name"));
 
-      expect(contributorInput(0, "name")).toHaveClass("is-invalid");
+      expect(contributorInput(0, "Name")).toHaveClass("is-invalid");
     });
 
     it("should not require the optional contributor fields", () => {
       setup();
 
-      spec.typeInElement("Jane Smith", contributorInput(0, "name"));
+      spec.typeInElement("Jane Smith", contributorInput(0, "Name"));
 
-      expect(form().controls.contributors.valid).toBeTrue();
+      expect(control("options.contributors").valid).toBeTrue();
     });
 
     it("should validate the contributor email", () => {
       setup();
 
-      spec.typeInElement("not an email", contributorInput(0, "email"));
-      spec.blur(contributorInput(0, "email"));
+      spec.typeInElement("not an email", contributorInput(0, "Email"));
+      spec.blur(contributorInput(0, "Email"));
 
-      expect(contributorInput(0, "email")).toHaveClass("is-invalid");
+      expect(
+        control("options.contributors.0.email").hasError("email"),
+      ).toBeTrue();
+      expect(contributorInput(0, "Email")).toHaveClass("is-invalid");
     });
 
     [
@@ -803,10 +833,10 @@ describe("AnnotationExportComponent", () => {
       it(`should reject the contributor website "${value}"`, () => {
         setup();
 
-        spec.typeInElement(value, contributorInput(0, "path"));
+        spec.typeInElement(value, contributorInput(0, "Website"));
 
         expect(
-          form().controls.contributors.at(0).controls.path.hasError("pattern"),
+          control("options.contributors.0.path").hasError("pattern"),
         ).toBeTrue();
       });
     });
@@ -816,10 +846,10 @@ describe("AnnotationExportComponent", () => {
 
       spec.typeInElement(
         "https://example.com/jane",
-        contributorInput(0, "path"),
+        contributorInput(0, "Website"),
       );
 
-      expect(form().controls.contributors.at(0).controls.path.valid).toBeTrue();
+      expect(control("options.contributors.0.path").valid).toBeTrue();
     });
   });
 
@@ -828,20 +858,22 @@ describe("AnnotationExportComponent", () => {
       setup();
 
       expect(
-        form().controls.projectCaptureMethod.hasError("required"),
+        control("options.projectCaptureMethod").hasError("required"),
       ).toBeTrue();
     });
 
-    it("should store the selected capture methods in option order", () => {
+    it("should store the selected capture methods", () => {
       setup();
 
       spec.click(captureMethodInput("recordingSchedule"));
       spec.click(captureMethodInput("activityDetection"));
 
-      expect(form().controls.projectCaptureMethod.value).toEqual([
-        "activityDetection",
-        "recordingSchedule",
-      ]);
+      expect(control("options.projectCaptureMethod").value).toEqual(
+        jasmine.arrayWithExactContents([
+          "activityDetection",
+          "recordingSchedule",
+        ]),
+      );
     });
 
     it("should remove a capture method when it is unchecked", () => {
@@ -850,7 +882,7 @@ describe("AnnotationExportComponent", () => {
 
       spec.click(captureMethodInput("continuous"));
 
-      expect(form().controls.projectCaptureMethod.value).toEqual([]);
+      expect(control("options.projectCaptureMethod").value).toEqual([]);
     });
   });
 
@@ -858,8 +890,12 @@ describe("AnnotationExportComponent", () => {
     it("should default to simple random", () => {
       setup();
 
-      expect(samplingDesignSelect().value).toBe("simpleRandom");
-      expect(form().controls.projectSamplingDesign.value).toBe("simpleRandom");
+      expect(samplingDesignSelect().selectedOptions[0]).toHaveText(
+        "Simple random",
+      );
+      expect(control("options.projectSamplingDesign").value).toBe(
+        "simpleRandom",
+      );
     });
   });
 
@@ -867,7 +903,7 @@ describe("AnnotationExportComponent", () => {
     it("should not override the timezone by default", () => {
       setup();
 
-      expect(spec.component["timezoneModel"].forcedTimezone).toBeNull();
+      expect(control("options.forcedTimezone").value).toBeFalsy();
     });
 
     it("should store the timezone identifier when a timezone is selected", fakeAsync(() => {
@@ -875,7 +911,7 @@ describe("AnnotationExportComponent", () => {
 
       selectFromTypeahead(spec, timezoneField(), "Brisbane");
 
-      expect(spec.component["timezoneModel"].forcedTimezone).toBe(
+      expect(control("options.forcedTimezone").value).toBe(
         "Australia/Brisbane",
       );
     }));
@@ -885,31 +921,17 @@ describe("AnnotationExportComponent", () => {
     it("should not include the project licence by default", () => {
       setup();
 
-      expect(form().controls.emitProjectLicense.value).toBeFalse();
+      expect(control("options.emitProjectLicense").value).toBeFalse();
       expect(licenseInput().checked).toBeFalse();
     });
 
-    it("should describe the project licence", () => {
-      setup({ license: "CC-BY-4.0" });
-
-      expect(spec.query("#emit-project-license-help")).toHaveText(
-        "The project licence is CC-BY-4.0.",
-      );
-    });
-
-    it("should disable the project licence for a custom licence", () => {
+    it("should let the user include a custom project licence", () => {
       setup({ license: "a".repeat(33) });
 
-      expect(licenseInput().disabled).toBeTrue();
-    });
+      spec.click(licenseInput());
 
-    it("should keep the custom licence disabled after switching formats", () => {
-      setup({ license: "a".repeat(33) });
-
-      selectFormat("csv");
-      selectFormat("camtrapDp");
-
-      expect(licenseInput().disabled).toBeTrue();
+      expect(licenseInput().disabled).toBeFalse();
+      expect(control("options.emitProjectLicense").value).toBeTrue();
     });
   });
 
@@ -927,12 +949,12 @@ describe("AnnotationExportComponent", () => {
       );
     });
 
-    it("should not make any export or download requests", () => {
+    it("should not make any export or download requests", async () => {
       setup();
       const httpMock = spec.inject(HttpTestingController);
 
-      selectFormat("csv");
-      selectFormat("camtrapDp");
+      await selectFormat("CSV");
+      await selectFormat("Camtrap DP");
 
       const requests = httpMock.match(
         (request) =>
