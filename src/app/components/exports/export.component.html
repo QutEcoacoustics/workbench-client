@@ -5,6 +5,31 @@
     format to export them in.
   </p>
 
+  <div class="mb-3">
+    <label for="export-format" class="form-label">Export format *</label>
+    <select
+      #formatSelect
+      id="export-format"
+      class="form-select"
+      aria-describedby="export-format-description"
+      (change)="updateExportType(formatSelect.value)"
+    >
+      <option value="camtrap_dp" [selected]="exportType() === 'camtrap_dp'">
+        Camtrap DP
+      </option>
+      <option value="csv" [selected]="exportType() === 'csv'">CSV</option>
+    </select>
+    <small id="export-format-description" class="form-text text-muted">
+      @if (exportType() === "csv") {
+        A CSV file of the filtered annotations. CSV exports are not available
+        yet.
+      } @else {
+        A Camtrap DP data package of the filtered annotations, with the settings
+        below.
+      }
+    </small>
+  </div>
+
   <baw-collapsible-section
     sectionTitle="Annotation Filter"
     contentId="export-annotation-search-content"
@@ -88,6 +113,7 @@
         [form]="exportForm"
         [fields]="exportFields"
         [model]="exportModel"
+        [options]="exportOptions"
       />
     </div>
   </baw-collapsible-section>

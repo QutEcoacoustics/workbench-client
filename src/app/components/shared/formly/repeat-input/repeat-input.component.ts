@@ -11,13 +11,13 @@ import { FieldArrayType, FormlyModule } from "@ngx-formly/core";
   template: `
     <fieldset class="mb-3">
       @if (props.label) {
-        <legend class="fs-6">
+        <legend class="fs-6 mb-0">
           {{ props.label + (props.required ? " *" : "") }}
         </legend>
       }
 
       @if (props.description) {
-        <p class="form-text">{{ props.description }}</p>
+        <p class="form-text mt-0 mb-0">{{ props.description }}</p>
       }
 
       @for (item of field.fieldGroup; track item; let i = $index) {

@@ -2,19 +2,9 @@
   "fields": [
     {
       "key": "exportType",
-      "id": "export-format",
-      "type": "select",
       "defaultValue": "camtrap_dp",
       "props": {
-        "label": "Export format",
-        "required": true,
-        "options": [
-          { "value": "camtrap_dp", "label": "Camtrap DP" },
-          { "value": "csv", "label": "CSV" }
-        ]
-      },
-      "expressions": {
-        "props.description": "model.exportType === 'csv' ? 'A CSV file of the filtered annotations. CSV exports are not available yet.' : 'A Camtrap DP data package of the filtered annotations, with the settings below.'"
+        "description": "Set by the export format select at the top of the export page. This field has no type, so formly stores the value without rendering it."
       }
     },
     {
@@ -38,6 +28,9 @@
             "required": true,
             "minLength": 2,
             "maxLength": 255
+          },
+          "expressions": {
+            "props.placeholder": "formState.projectName"
           }
         },
         {
@@ -71,7 +64,8 @@
                     "type": "input",
                     "className": "col-md-6",
                     "props": {
-                      "label": "Name",
+                      "label": "Title",
+                      "description": "A person's name or an organization's name.",
                       "required": true
                     }
                   },
@@ -177,6 +171,7 @@
               "key": "forcedTimezone",
               "id": "export-forced-timezone",
               "type": "timezone",
+              "className": "d-block mb-3",
               "props": {
                 "label": "Timezone"
               }

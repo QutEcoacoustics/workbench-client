@@ -9,3 +9,14 @@ baw-annotation-event-card {
   flex-wrap: wrap;
   gap: 1em;
 }
+
+// The formly checkboxes are inline, so their help text would be shown next to
+// them instead of below them.
+:host ::ng-deep formly-wrapper-form-field small.form-text {
+  display: block;
+  margin-top: -0.5rem;
+}
+
+:host ::ng-deep baw-repeat-input formly-wrapper-form-field small.form-text {
+  margin-top: 0;
+}

@@ -464,7 +464,6 @@ describe("AnnotationExportComponent", () => {
 
       const section = spec.query("#export-parameters-content")!;
 
-      expect(section.querySelector("formly-form #export-format")).toExist();
       expect(section.querySelector("formly-form #export-name")).toExist();
     });
   });
@@ -652,42 +651,43 @@ describe("AnnotationExportComponent", () => {
     it("should preserve Camtrap DP values when switching back from CSV", async () => {
       setup();
       spec.typeInElement("My export", nameInput()!);
-      spec.typeInElement("Jane Smith", contributorInput(0, "Name"));
+      spec.typeInElement("Jane Smith", contributorInput(0, "Title"));
       spec.click(captureMethodInput("continuous"));
 
       await selectFormat("CSV");
       await selectFormat("Camtrap DP");
 
       expect(nameInput()!.value).toBe("My export");
-      expect(contributorInput(0, "Name").value).toBe("Jane Smith");
+      expect(contributorInput(0, "Title").value).toBe("Jane Smith");
       expect(captureMethodInput("continuous").checked).toBeTrue();
     });
   });
 
   describe("name", () => {
-    it("should prefill the name with the project name", () => {
+    it("should show the project name as the name placeholder", () => {
       setup({ name: "Wet season" });
 
-      expect(nameInput()!.value).toBe("Wet season");
+      expect(nameInput()!.value).toBe("");
+      expect(nameInput()).toHaveAttribute("placeholder", "Wet season");
     });
 
-    it("should prefill the name with the project name on the region route", () => {
+    it("should show the project name as the name placeholder on the region route", () => {
       setup(
         { name: "Wet season" },
         { region: new Region(generateRegion({ name: "Northern sites" })) },
       );
 
-      expect(nameInput()!.value).toBe("Wet season");
+      expect(nameInput()).toHaveAttribute("placeholder", "Wet season");
     });
 
-    it("should prefill the name with the project name on the point route", () => {
+    it("should show the project name as the name placeholder on the point route", () => {
       const region = new Region(generateRegion());
       const point = new Site(
         generateSite({ name: "Creek bed", regionId: region.id }),
       );
       setup({ name: "Wet season" }, { region, site: point });
 
-      expect(nameInput()!.value).toBe("Wet season");
+      expect(nameInput()).toHaveAttribute("placeholder", "Wet season");
     });
 
     it("should be invalid when the name is empty", () => {
@@ -795,19 +795,19 @@ describe("AnnotationExportComponent", () => {
       expect(removeContributorButtons()[0].disabled).toBeTrue();
     });
 
-    it("should require a contributor name", () => {
+    it("should require a contributor title", () => {
       setup();
 
-      spec.typeInElement("", contributorInput(0, "Name"));
-      spec.blur(contributorInput(0, "Name"));
+      spec.typeInElement("", contributorInput(0, "Title"));
+      spec.blur(contributorInput(0, "Title"));
 
-      expect(contributorInput(0, "Name")).toHaveClass("is-invalid");
+      expect(contributorInput(0, "Title")).toHaveClass("is-invalid");
     });
 
     it("should not require the optional contributor fields", () => {
       setup();
 
-      spec.typeInElement("Jane Smith", contributorInput(0, "Name"));
+      spec.typeInElement("Jane Smith", contributorInput(0, "Title"));
 
       expect(control("options.contributors").valid).toBeTrue();
     });

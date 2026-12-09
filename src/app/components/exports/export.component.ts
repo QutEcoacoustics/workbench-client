@@ -37,7 +37,11 @@ import { Project } from "@models/Project";
 import { Region } from "@models/Region";
 import { Site } from "@models/Site";
 import { NgbPagination } from "@ng-bootstrap/ng-bootstrap";
-import { FormlyFieldConfig, FormlyModule } from "@ngx-formly/core";
+import {
+  FormlyFieldConfig,
+  FormlyFormOptions,
+  FormlyModule,
+} from "@ngx-formly/core";
 import { ASSOCIATION_INJECTOR } from "@services/association-injector/association-injector.tokens";
 import { AnnotationService } from "@services/models/annotations/annotation.service";
 import { AnnotationEventCardComponent } from "@shared/audio-event-card/annotation-event-card.component";
@@ -64,9 +68,6 @@ const projectKey = "project";
 const regionKey = "region";
 const siteKey = "site";
 const searchParametersKey = "searchParameters";
-
-/** The backend validates export names to be at most 255 characters. */
-const nameMaxLength = 255;
 
 interface ExportContributor {
   title?: string; // name of the person
@@ -166,6 +167,10 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
     structuredClone(schema.fields) as FormlyFieldConfig[]
   ).map(keepValuesWhenHidden);
   protected exportModel: ExportFormModel = {};
+  protected readonly exportOptions: FormlyFormOptions = {
+    formState: { projectName: "" },
+  };
+  protected readonly exportType = signal<ExportFormat>("camtrap_dp");
 
   public ngOnInit(): void {
     const models = retrieveResolvers(this.route.snapshot.data as IPageInfo);
@@ -204,8 +209,8 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
     this.site.set(site);
     this.searchParameters.set(searchParameters);
 
+    this.exportOptions.formState.projectName = project.name;
     this.exportModel = {
-      name: (project.name ?? "").slice(0, nameMaxLength),
       filter: searchParameters.toFilter().filter,
       options: { contributors: [{}] },
     };
@@ -221,6 +226,11 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
         this.previewResults.set(results);
         this.previewLoading.set(false);
       });
+  }
+
+  protected updateExportType(exportType: string): void {
+    this.exportType.set(exportType as ExportFormat);
+    this.exportForm.get("exportType")?.setValue(exportType);
   }
 
   protected updateSearchParameters(model: AnnotationSearchParameters): void {
