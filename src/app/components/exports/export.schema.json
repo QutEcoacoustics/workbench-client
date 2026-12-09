@@ -21,6 +21,7 @@
       "fieldGroup": [
         {
           "key": "name",
+          "resetOnHide": false,
           "id": "export-name",
           "type": "input",
           "props": {
@@ -35,6 +36,7 @@
         },
         {
           "key": "preciseCoordinates",
+          "resetOnHide": false,
           "id": "export-precise-coordinates",
           "type": "checkbox",
           "defaultValue": false,
@@ -45,9 +47,11 @@
         },
         {
           "key": "options",
+          "resetOnHide": false,
           "fieldGroup": [
             {
               "key": "contributors",
+              "resetOnHide": false,
               "id": "export-contributors",
               "type": "repeat",
               "props": {
@@ -57,10 +61,12 @@
                 "minItems": 1
               },
               "fieldArray": {
+                "resetOnHide": false,
                 "fieldGroupClassName": "row g-2",
                 "fieldGroup": [
                   {
                     "key": "title",
+                    "resetOnHide": false,
                     "type": "input",
                     "className": "col-md-6",
                     "props": {
@@ -71,6 +77,7 @@
                   },
                   {
                     "key": "organization",
+                    "resetOnHide": false,
                     "type": "input",
                     "className": "col-md-6",
                     "props": {
@@ -79,6 +86,7 @@
                   },
                   {
                     "key": "email",
+                    "resetOnHide": false,
                     "type": "input",
                     "className": "col-md-6",
                     "props": {
@@ -91,6 +99,7 @@
                   },
                   {
                     "key": "path",
+                    "resetOnHide": false,
                     "type": "input",
                     "className": "col-md-6",
                     "props": {
@@ -107,6 +116,7 @@
                   },
                   {
                     "key": "role",
+                    "resetOnHide": false,
                     "type": "select",
                     "className": "col-md-6",
                     "defaultValue": "contributor",
@@ -129,6 +139,7 @@
             },
             {
               "key": "projectCaptureMethod",
+              "resetOnHide": false,
               "id": "export-capture-method",
               "type": "multicheckbox",
               "props": {
@@ -152,6 +163,7 @@
             },
             {
               "key": "projectSamplingDesign",
+              "resetOnHide": false,
               "id": "export-sampling-design",
               "type": "select",
               "defaultValue": "simpleRandom",
@@ -169,6 +181,7 @@
             },
             {
               "key": "forcedTimezone",
+              "resetOnHide": false,
               "id": "export-forced-timezone",
               "type": "timezone",
               "className": "d-block mb-3",
@@ -178,6 +191,7 @@
             },
             {
               "key": "emitProjectLicense",
+              "resetOnHide": false,
               "id": "export-emit-project-license",
               "type": "checkbox",
               "defaultValue": false,

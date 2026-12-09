@@ -163,9 +163,9 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
     {},
   );
   // formly mutates its field configs, so each page gets its own copy
-  protected readonly exportFields = (
-    structuredClone(schema.fields) as FormlyFieldConfig[]
-  ).map(keepValuesWhenHidden);
+  protected readonly exportFields = structuredClone(
+    schema.fields,
+  ) as FormlyFieldConfig[];
   protected exportModel: ExportFormModel = {};
   protected readonly exportOptions: FormlyFormOptions = {
     formState: { projectName: "" },
@@ -292,22 +292,6 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
 
     return { annotations, total, error: null };
   }
-}
-
-/**
- * formly clears the value of a field when it is hidden. We keep the values of
- * the Camtrap DP settings while CSV is selected, so that they are restored
- * when the user switches back to Camtrap DP.
- */
-function keepValuesWhenHidden(field: FormlyFieldConfig): FormlyFieldConfig {
-  field.resetOnHide = false;
-  field.fieldGroup?.forEach(keepValuesWhenHidden);
-
-  if (field.fieldArray) {
-    keepValuesWhenHidden(field.fieldArray as FormlyFieldConfig);
-  }
-
-  return field;
 }
 
 function getPageInfo(subRoute: ExportRoute): IPageInfo {
