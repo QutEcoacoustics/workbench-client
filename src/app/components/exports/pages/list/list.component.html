@@ -1,0 +1,90 @@
+@if (!failure()) {
+  <h1>Previous Annotations</h1>
+
+  <p class="text-muted">
+    Exports are generated in the background. We will also email you a download
+    link when each export is ready.
+  </p>
+  
+  <ngx-datatable
+    bawDatatableDefaults
+    style="contain: inline-size"
+    [bawDatatablePagination]="{ filters: filters$, getModels: getModels }"
+  >
+    <ngx-datatable-column prop="name">
+      <ng-template ngx-datatable-header-template>Name</ng-template>
+      <ng-template let-value="value" ngx-datatable-cell-template>
+        <span>{{ value }}</span>
+      </ng-template>
+    </ngx-datatable-column>
+
+    <ngx-datatable-column prop="createdAt">
+      <ng-template ngx-datatable-header-template>Created</ng-template>
+      <ng-template let-value="value" ngx-datatable-cell-template>
+        <baw-datetime [value]="value" />
+      </ng-template>
+    </ngx-datatable-column>
+
+    <ngx-datatable-column prop="creator" [sortable]="false">
+      <ng-template ngx-datatable-header-template>Creator</ng-template>
+      <ng-template let-row="row" ngx-datatable-cell-template>
+        <baw-user-link [user]="asExport(row).creator" />
+      </ng-template>
+    </ngx-datatable-column>
+
+    <ngx-datatable-column prop="status">
+      <ng-template ngx-datatable-header-template>Status</ng-template>
+      <ng-template let-row="row" ngx-datatable-cell-template>
+        @let exportModel = asExport(row);
+        <span class="export-status">
+          {{ exportModel.purged ? "removed" : exportModel.status }}
+        </span>
+        @if (exportModel.status === "failed") {
+          <small class="d-block text-danger">{{ exportModel.error }}</small>
+        }
+      </ng-template>
+    </ngx-datatable-column>
+
+    <ngx-datatable-column prop="expiresAt">
+      <ng-template ngx-datatable-header-template>Expires</ng-template>
+      <ng-template let-value="value" ngx-datatable-cell-template>
+        @if (value) {
+          <baw-datetime [value]="value" />
+        }
+      </ng-template>
+    </ngx-datatable-column>
+
+    <ngx-datatable-column prop="action" [sortable]="false">
+      <ng-template ngx-datatable-header-template>Action</ng-template>
+      <ng-template let-row="row" ngx-datatable-cell-template>
+        @let exportModel = asExport(row);
+        <div class="d-flex flex-wrap gap-2">
+          @if (exportModel.isDownloadable()) {
+            <a
+              class="btn btn-sm btn-primary download-button"
+              [href]="downloadUrl(exportModel)"
+              [attr.aria-label]="'Download ' + exportModel.name"
+            >
+              Download
+            </a>
+          }
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-danger delete-button"
+            [attr.aria-label]="'Delete ' + exportModel.name"
+            (click)="confirmDeletion(deleteModalTemplate, exportModel)"
+          >
+            Delete
+          </button>
+        </div>
+      </ng-template>
+    </ngx-datatable-column>
+  </ngx-datatable>
+
+  <ng-template #deleteModalTemplate let-modal>
+    <baw-delete-modal
+      [closeModal]="modal.close"
+      [dismissModal]="modal.dismiss"
+    />
+  </ng-template>
+}

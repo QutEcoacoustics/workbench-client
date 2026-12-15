@@ -47,6 +47,7 @@ import {
   DatasetItemsService,
 } from "./dataset/dataset-items.service";
 import { datasetResolvers, DatasetsService } from "./dataset/datasets.service";
+import { exportResolvers, ExportsService } from "./export/exports.service";
 import { GroupedAudioEventsService } from "./grouped-audio-events/grouped-audio-events.service";
 import {
   harvestItemResolvers,
@@ -184,6 +185,11 @@ const serviceList = [
   {
     serviceToken: Tokens.DATA_REQUEST,
     service: DataRequestService,
+  },
+  {
+    serviceToken: Tokens.EXPORT,
+    service: ExportsService,
+    resolvers: exportResolvers,
   },
   {
     serviceToken: Tokens.HARVEST,

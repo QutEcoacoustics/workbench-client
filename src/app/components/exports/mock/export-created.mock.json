@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "status": 201,
+    "message": "Created"
+  },
+  "data": {
+    "id": 1,
+    "name": "Wet season 2025",
+    "export_type": "camtrap_dp",
+    "project_id": 1,
+    "filter": {
+      "and": [
+        {
+          "tags.id": {
+            "in": [1, 2]
+          }
+        },
+        {
+          "sites.id": {
+            "in": [3, 4]
+          }
+        },
+        {
+          "score": {
+            "gteq": 0.5
+          }
+        },
+        {
+          "score": {
+            "lteq": 1
+          }
+        }
+      ]
+    },
+    "options": {
+      "contributors": [
+        {
+          "title": "Jane Smith",
+          "organization": "QUT",
+          "email": "jane.smith@example.com",
+          "path": "https://example.com/jane-smith",
+          "role": "principalInvestigator"
+        }
+      ],
+      "project_capture_method": ["continuous"],
+      "project_sampling_design": "simpleRandom",
+      "forced_timezone": null,
+      "emit_project_license": false
+    },
+    "obfuscate_locations": null,
+    "status": "queued",
+    "error": null,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "purged": false,
+    "download_count": 0,
+    "creator_id": 1,
+    "created_at": "2026-12-07T01:00:00.000Z",
+    "updated_at": "2026-12-07T01:00:00.000Z",
+    "token": "mock-export-download-token",
+    "exchange_url": "https://api.ecosounds.org/exports/1/download?token=mock-export-download-token"
+  }
+}

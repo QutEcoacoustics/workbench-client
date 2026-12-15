@@ -28,6 +28,7 @@ import { BookmarksService } from "./bookmark/bookmarks.service";
 import { CmsService } from "./cms/cms.service";
 import { DatasetItemsService } from "./dataset/dataset-items.service";
 import { DatasetsService } from "./dataset/datasets.service";
+import { ExportsService } from "./export/exports.service";
 import {
   HarvestsService,
   ShallowHarvestsService,
@@ -83,6 +84,7 @@ export const mockProviders: Provider[] = [
   mockProvider(BookmarksService),
   mockProvider(DatasetsService),
   mockProvider(DatasetItemsService),
+  mockProvider(ExportsService),
   mockProvider(HarvestsService),
   mockProvider(ShallowHarvestsService),
   mockProvider(ProgressEventsService),

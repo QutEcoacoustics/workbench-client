@@ -1,13 +1,16 @@
-import { HttpTestingController } from "@angular/common/http/testing";
 import { Component, input, output } from "@angular/core";
 import { fakeAsync } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { ShallowAudioEventsService } from "@baw-api/audio-event/audio-events.service";
 import { Meta } from "@baw-api/baw-api.service";
+import { ExportsService } from "@baw-api/export/exports.service";
 import { provideMockBawApi } from "@baw-api/provide-baw-ApiMock";
 import { AnnotationSearchFormComponent } from "@components/annotations/components/annotation-search-form/annotation-search-form.component";
 import { AnnotationSearchParameters } from "@components/annotations/components/annotation-search-form/annotationSearchParameters";
-import { exportMenuItems } from "@components/exports/exports.menus";
+import {
+  exportsMenuItems,
+  newExportMenuItems,
+} from "@components/exports/exports.menus";
 import { projectMenuItemActions } from "@components/projects/pages/details/details.component";
 import { projectAnnotationsModal } from "@components/projects/projects.modals";
 import { regionMenuItemActions } from "@components/regions/pages/details/details.component";
@@ -18,9 +21,11 @@ import {
 } from "@components/sites/pages/details/details.component";
 import { pointAnnotationsModal } from "@components/sites/points.modals";
 import { siteAnnotationsModal } from "@components/sites/sites.modals";
+import { getPageInfos } from "@helpers/page/pageComponent";
 import { PermissionLevel } from "@interfaces/apiInterfaces";
 import { AudioEvent } from "@models/AudioEvent";
 import { Annotation } from "@models/data/Annotation";
+import { Export, IExport } from "@models/Export";
 import { Project } from "@models/Project";
 import { Region } from "@models/Region";
 import { Site } from "@models/Site";
@@ -31,10 +36,12 @@ import {
   SpyObject,
 } from "@ngneat/spectator";
 import { AnnotationService } from "@services/models/annotations/annotation.service";
+import { ToastService } from "@services/toasts/toasts.service";
 import { AnnotationEventCardComponent } from "@shared/audio-event-card/annotation-event-card.component";
 import { IconsModule } from "@shared/icons/icons.module";
 import { generateAudioEvent } from "@test/fakes/AudioEvent";
 import { generateBawApiError } from "@test/fakes/BawApiError";
+import { generateExport } from "@test/fakes/Export";
 import { generateProject } from "@test/fakes/Project";
 import { generateRegion } from "@test/fakes/Region";
 import { generateSite } from "@test/fakes/Site";
@@ -42,7 +49,7 @@ import { selectFromTypeahead } from "@test/helpers/html";
 import { assertPageInfo } from "@test/helpers/pageRoute";
 import { testFormImports } from "@test/helpers/testbed";
 import { of, throwError } from "rxjs";
-import { AnnotationExportComponent } from "./export.component";
+import { ExportNewComponent } from "./new.component";
 
 // ng-mocks' MockComponent cannot mock the annotation search forms signal based
 // view queries, so we use a minimal stub with the same public API.
@@ -60,15 +67,16 @@ class AnnotationEventCardStubComponent {
   public readonly annotation = input.required<Annotation>();
 }
 
-describe("AnnotationExportComponent", () => {
-  let spec: SpectatorRouting<AnnotationExportComponent>;
+describe("ExportNewComponent", () => {
+  let spec: SpectatorRouting<ExportNewComponent>;
   let project: Project;
   let searchParameters: AnnotationSearchParameters;
   let audioEventsSpy: SpyObject<ShallowAudioEventsService>;
 
   const createComponent = createRoutingFactory({
-    component: AnnotationExportComponent,
+    component: ExportNewComponent,
     imports: [...testFormImports, IconsModule],
+    mocks: [ToastService],
     providers: [
       provideMockBawApi(),
       mockProvider(AnnotationService, {
@@ -78,7 +86,7 @@ describe("AnnotationExportComponent", () => {
     ],
     overrideComponents: [
       [
-        AnnotationExportComponent,
+        ExportNewComponent,
         {
           remove: {
             imports: [
@@ -240,72 +248,84 @@ describe("AnnotationExportComponent", () => {
     return spec.component.exportForm;
   }
 
-  assertPageInfo(AnnotationExportComponent, "Export Annotations");
+  assertPageInfo(ExportNewComponent, "New Export Annotation");
 
   describe("navigation", () => {
-    const actionLists = [
+    const levels = [
       {
         level: "project",
+        subRoute: "project",
         actions: projectMenuItemActions,
         downloadAnnotations: projectAnnotationsModal,
-        exportMenuItem: exportMenuItems.project,
+        exportsPath: "/projects/5/exports",
       },
       {
         level: "region",
+        subRoute: "region",
         actions: regionMenuItemActions,
         downloadAnnotations: regionAnnotationsModal,
-        exportMenuItem: exportMenuItems.region,
+        exportsPath: "/projects/5/regions/6/exports",
       },
       {
         level: "site",
+        subRoute: "site",
         actions: siteMenuItemActions,
         downloadAnnotations: siteAnnotationsModal,
-        exportMenuItem: exportMenuItems.site,
+        exportsPath: "/projects/5/sites/7/exports",
       },
       {
         level: "point",
+        subRoute: "siteAndRegion",
         actions: pointMenuItemActions,
         downloadAnnotations: pointAnnotationsModal,
-        exportMenuItem: exportMenuItems.siteAndRegion,
+        exportsPath: "/projects/5/regions/6/points/7/exports",
       },
-    ];
+    ] as const;
 
-    actionLists.forEach(
-      ({ level, actions, downloadAnnotations, exportMenuItem }) => {
-        it(`should list the ${level} export menu item directly below download annotations`, () => {
+    const routeParams = { projectId: 5, regionId: 6, siteId: 7 };
+
+    levels.forEach(
+      ({ level, subRoute, actions, downloadAnnotations, exportsPath }) => {
+        const exportsMenuItem = exportsMenuItems[subRoute];
+        const newExportMenuItem = newExportMenuItems[subRoute];
+
+        it(`should list the ${level} export list directly below download annotations`, () => {
           const annotationsIndex = actions.indexOf(downloadAnnotations);
 
-          const exportIndex = actions.indexOf(exportMenuItem);
-
           expect(annotationsIndex).not.toBe(-1);
-          expect(exportIndex).toBe(annotationsIndex + 1);
+          expect(actions[annotationsIndex + 1]).toBe(exportsMenuItem);
+        });
+
+        it(`should only link to the ${level} export form from the export pages`, () => {
+          expect(actions).not.toContain(newExportMenuItem);
+        });
+
+        it(`should link the ${level} export list to ${exportsPath}`, () => {
+          expect(exportsMenuItem.route.format(routeParams)).toBe(exportsPath);
+        });
+
+        it(`should link the ${level} export form to ${exportsPath}/new`, () => {
+          expect(newExportMenuItem.route.format(routeParams)).toBe(
+            `${exportsPath}/new`,
+          );
+        });
+
+        it(`should show the ${level} export form as a sub menu of the export list`, () => {
+          expect(newExportMenuItem.parent).toBe(exportsMenuItem);
+          expect(newExportMenuItem.indentation).toBe(
+            exportsMenuItem.indentation! + 1,
+          );
         });
       },
     );
 
-    [
-      { menuItem: exportMenuItems.project, expected: "/projects/5/export" },
-      {
-        menuItem: exportMenuItems.region,
-        expected: "/projects/5/regions/6/export",
-      },
-      {
-        menuItem: exportMenuItems.site,
-        expected: "/projects/5/sites/7/export",
-      },
-      {
-        menuItem: exportMenuItems.siteAndRegion,
-        expected: "/projects/5/regions/6/points/7/export",
-      },
-    ].forEach(({ menuItem, expected }) => {
-      it(`should link an export menu item to ${expected}`, () => {
-        const path = menuItem.route.format({
-          projectId: 5,
-          regionId: 6,
-          siteId: 7,
-        });
+    it("should link to the export list from every export page", () => {
+      const pageInfos = getPageInfos(ExportNewComponent)!;
 
-        expect(path).toBe(expected);
+      expect(pageInfos.length).toBe(4);
+      pageInfos.forEach((pageInfo) => {
+        const actions = pageInfo.menus!.actions!.toArray();
+        expect(actions).toEqual([pageInfo.pageRoute.parent!, pageInfo.pageRoute]);
       });
     });
   });
@@ -936,32 +956,150 @@ describe("AnnotationExportComponent", () => {
   });
 
   describe("export generation", () => {
-    it("should disable the generate button and explain why", () => {
-      setup();
+    let exportsSpy: SpyObject<ExportsService>;
+    let notifications: SpyObject<ToastService>;
+
+    function createExport(data: Partial<IExport> = {}): Export {
+      return new Export(
+        generateExport({ name: "Wet season", status: "queued", ...data }),
+      );
+    }
+
+    function setupExport(
+      created: Export = createExport(),
+      options: SetupOptions = {},
+    ): void {
+      setup({}, options);
+      exportsSpy = spec.inject(ExportsService);
+      notifications = spec.inject(ToastService);
+      exportsSpy.create.and.callFake(() => of(created));
+    }
+
+    function fillRequiredFields(): void {
+      control("name").setValue("Wet season");
+      control("options.contributors.0.title").setValue("Jane Smith");
+      control("options.projectCaptureMethod").setValue(["continuous"]);
+    }
+
+    function generate(): void {
+      spec.click(generateButton());
+    }
+
+    it("should disable the generate button for CSV exports", async () => {
+      setupExport();
+
+      await selectFormat("CSV");
 
       expect(generateButton().disabled).toBeTrue();
-      expect(generateButton()).toHaveAttribute(
-        "aria-describedby",
-        "export-unavailable-message",
-      );
-      expect(spec.query("#export-unavailable-message")).toHaveText(
-        "Export generation is not available yet.",
+    });
+
+    it("should not create an export when the form is invalid", () => {
+      setupExport();
+
+      generate();
+
+      expect(exportsSpy.create).not.toHaveBeenCalled();
+      expect(control("name").touched).toBeTrue();
+    });
+
+    it("should create an export with the form values", () => {
+      setupExport();
+      fillRequiredFields();
+      control("options.contributors.0.organization").setValue("");
+
+      generate();
+
+      const model = exportsSpy.create.calls.mostRecent().args[0];
+      expect(model).toBeInstanceOf(Export);
+      expect(model.getJsonAttributesForCreate()).toEqual(
+        jasmine.objectContaining({
+          name: "Wet season",
+          exportType: "camtrap_dp",
+          projectId: project.id,
+          filter: searchParameters.toFilter().filter,
+          obfuscateLocations: true,
+          options: jasmine.objectContaining({
+            contributors: [{ title: "Jane Smith", role: "contributor" }],
+            projectCaptureMethod: ["continuous"],
+            projectSamplingDesign: "simpleRandom",
+            forcedTimezone: null,
+            emitProjectLicense: false,
+          }),
+        }),
       );
     });
 
-    it("should not make any export or download requests", async () => {
-      setup();
-      const httpMock = spec.inject(HttpTestingController);
+    it("should not obfuscate locations when precise coordinates are selected", () => {
+      setupExport();
+      fillRequiredFields();
+      control("preciseCoordinates").setValue(true);
 
-      await selectFormat("CSV");
-      await selectFormat("Camtrap DP");
+      generate();
 
-      const requests = httpMock.match(
-        (request) =>
-          request.url.includes("/exports") ||
-          request.url.includes("audio_events/download"),
+      const model = exportsSpy.create.calls.mostRecent().args[0];
+      expect(model.obfuscateLocations).toBeFalse();
+    });
+
+    it("should show a success notification when the export is created", () => {
+      setupExport();
+      fillRequiredFields();
+
+      generate();
+
+      expect(notifications.success).toHaveBeenCalledWith(
+        "Successfully created Wet season",
       );
-      expect(requests).toHaveLength(0);
+    });
+
+    it("should go to the export list when the export is created", () => {
+      setupExport();
+      const router = spec.inject(Router);
+      fillRequiredFields();
+
+      generate();
+
+      expect(router.navigateByUrl).toHaveBeenCalledOnceWith(
+        `/projects/${project.id}/exports`,
+      );
+    });
+
+    it("should go to the region export list when the export is created from a region", () => {
+      const region = new Region(generateRegion());
+      setupExport(createExport(), { region });
+      const router = spec.inject(Router);
+      fillRequiredFields();
+
+      generate();
+
+      expect(router.navigateByUrl).toHaveBeenCalledOnceWith(
+        `/projects/${project.id}/regions/${region.id}/exports`,
+      );
+    });
+
+    it("should go to the point export list when the export is created from a point", () => {
+      const region = new Region(generateRegion());
+      const site = new Site(generateSite());
+      setupExport(createExport(), { region, site });
+      const router = spec.inject(Router);
+      fillRequiredFields();
+
+      generate();
+
+      expect(router.navigateByUrl).toHaveBeenCalledOnceWith(
+        `/projects/${project.id}/regions/${region.id}/points/${site.id}/exports`,
+      );
+    });
+
+    it("should show an error notification when the export cannot be created", () => {
+      setupExport();
+      const error = generateBawApiError();
+      exportsSpy.create.and.callFake(() => throwError(() => error));
+      fillRequiredFields();
+
+      generate();
+
+      expect(notifications.error).toHaveBeenCalledWith(error.message);
+      expect(generateButton().disabled).toBeFalse();
     });
   });
 

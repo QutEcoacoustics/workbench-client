@@ -11,6 +11,7 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { RenderMode } from "@angular/ssr";
 import { ShallowAudioEventsService } from "@baw-api/audio-event/audio-events.service";
 import { Filters } from "@baw-api/baw-api.service";
+import { ExportsService } from "@baw-api/export/exports.service";
 import { projectResolvers } from "@baw-api/project/projects.service";
 import { regionResolvers } from "@baw-api/region/regions.service";
 import {
@@ -22,16 +23,26 @@ import { AnnotationSearchFormComponent } from "@components/annotations/component
 import { annotationSearchParametersResolvers } from "@components/annotations/components/annotation-search-form/annotation-search-parameters.resolver";
 import { AnnotationSearchParameters } from "@components/annotations/components/annotation-search-form/annotationSearchParameters";
 import {
-  exportCategories,
-  exportMenuItems,
+  exportsMenuItems,
+  newExportCategories,
+  newExportMenuItems,
 } from "@components/exports/exports.menus";
 import { ExportRoute } from "@components/exports/exports.routes";
 import { CollapsibleSectionComponent } from "@components/reports/components/collapsible-section/collapsible-section.component";
 import { BawApiError } from "@helpers/custom-errors/baw-api-error";
+import { defaultSuccessMsg } from "@helpers/formTemplate/formTemplate";
 import { PageComponent } from "@helpers/page/pageComponent";
 import { IPageInfo } from "@helpers/page/pageInfo";
 import { AudioEvent } from "@models/AudioEvent";
 import { Annotation } from "@models/data/Annotation";
+import {
+  CamtrapDpCaptureMethod,
+  CamtrapDpContributor,
+  CamtrapDpRole,
+  CamtrapDpSamplingDesign,
+  Export,
+  ExportType,
+} from "@models/Export";
 import { AssociationInjector } from "@models/ImplementsInjector";
 import { Project } from "@models/Project";
 import { Region } from "@models/Region";
@@ -44,9 +55,11 @@ import {
 } from "@ngx-formly/core";
 import { ASSOCIATION_INJECTOR } from "@services/association-injector/association-injector.tokens";
 import { AnnotationService } from "@services/models/annotations/annotation.service";
+import { ToastService } from "@services/toasts/toasts.service";
 import { AnnotationEventCardComponent } from "@shared/audio-event-card/annotation-event-card.component";
 import { ErrorHandlerComponent } from "@shared/error-handler/error-handler.component";
 import { LoadingComponent } from "@shared/loading/loading.component";
+import { List } from "immutable";
 import {
   catchError,
   from,
@@ -56,13 +69,11 @@ import {
   switchMap,
   takeUntil,
 } from "rxjs";
-import schema from "./export.schema.json";
-import {
-  CamtrapDpCaptureMethod,
-  CamtrapDpRole,
-  CamtrapDpSamplingDesign,
-  ExportFormat,
-} from "./exportOptions";
+import schema from "../../export.schema.json";
+// TODO: TEMPORARY mock imports, remove with the mocked calls below
+import { toCamelCase } from "@helpers/case-converter/case-converter";
+import { IExport } from "@models/Export";
+import exportCreatedMock from "../../mock/export-created.mock.json";
 
 const projectKey = "project";
 const regionKey = "region";
@@ -79,7 +90,7 @@ interface ExportContributor {
 
 /** The export form model. Its keys mirror the export API request. */
 interface ExportFormModel {
-  exportType?: ExportFormat;
+  exportType?: ExportType;
   name?: string;
   /**
    * Set from the annotation search form. The field has no formly type, so
@@ -109,9 +120,9 @@ interface PreviewPage {
 const previewPageSize = 24;
 
 @Component({
-  selector: "baw-annotation-export",
-  templateUrl: "./export.component.html",
-  styleUrl: "./export.component.scss",
+  selector: "baw-export-new",
+  templateUrl: "./new.component.html",
+  styleUrl: "./new.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AnnotationEventCardComponent,
@@ -123,13 +134,15 @@ const previewPageSize = 24;
     NgbPagination,
   ],
 })
-class AnnotationExportComponent extends PageComponent implements OnInit {
+class ExportNewComponent extends PageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly associationInjector: AssociationInjector =
     inject(ASSOCIATION_INJECTOR);
   private readonly audioEventsApi = inject(ShallowAudioEventsService);
   private readonly annotationService = inject(AnnotationService);
+  private readonly exportsApi = inject(ExportsService);
+  private readonly notifications = inject(ToastService);
 
   protected readonly previewPageSize = previewPageSize;
 
@@ -170,7 +183,9 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   protected readonly exportOptions: FormlyFormOptions = {
     formState: { projectName: "" },
   };
-  protected readonly exportType = signal<ExportFormat>("camtrap_dp");
+  protected readonly exportType = signal<ExportType>("camtrap_dp");
+
+  protected readonly exportSubmitting = signal(false);
 
   public ngOnInit(): void {
     const models = retrieveResolvers(this.route.snapshot.data as IPageInfo);
@@ -229,8 +244,35 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   }
 
   protected updateExportType(exportType: string): void {
-    this.exportType.set(exportType as ExportFormat);
+    this.exportType.set(exportType as ExportType);
     this.exportForm.get("exportType")?.setValue(exportType);
+  }
+
+  protected generateExport(): void {
+    this.exportForm.markAllAsTouched();
+    if (this.exportForm.invalid) {
+      return;
+    }
+
+    this.exportSubmitting.set(true);
+
+    // TODO: TEMPORARY mock, restore this.exportsApi.create(this.createExportModel())
+    console.warn("TEMP mock export request", this.createExportModel());
+    of(new Export(toCamelCase(exportCreatedMock.data) as unknown as IExport))
+      .pipe(takeUntil(this.unsubscribe))
+      .subscribe({
+        next: (exportModel) => {
+          this.exportSubmitting.set(false);
+          this.notifications.success(
+            defaultSuccessMsg("created", exportModel.name!),
+          );
+          this.router.navigateByUrl(this.exportListUrl());
+        },
+        error: (error: BawApiError) => {
+          this.exportSubmitting.set(false);
+          this.notifications.error(error.message);
+        },
+      });
   }
 
   protected updateSearchParameters(model: AnnotationSearchParameters): void {
@@ -258,6 +300,41 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   protected updatePreviewPage(page: number): void {
     this.previewPage.set(page);
     this.loadPreview();
+  }
+
+  /** The list of previous exports at the same level as this page */
+  private exportListUrl(): string {
+    const region = this.region();
+    const site = this.site();
+    let subRoute: ExportRoute = "project";
+    if (site) {
+      subRoute = region ? "siteAndRegion" : "site";
+    } else if (region) {
+      subRoute = "region";
+    }
+
+    return exportsMenuItems[subRoute].route.toRouterLink({
+      projectId: this.project()!.id!,
+      regionId: region?.id ?? "",
+      siteId: site?.id ?? "",
+    });
+  }
+
+  private createExportModel(): Export {
+    const { name, filter, preciseCoordinates, options } = this.exportModel;
+
+    return new Export({
+      name,
+      exportType: "camtrap_dp",
+      projectId: this.project()!.id,
+      filter,
+      obfuscateLocations: !preciseCoordinates,
+      options: {
+        ...options,
+        contributors: options?.contributors?.map(removeEmptyValues),
+        forcedTimezone: options?.forcedTimezone ?? null,
+      },
+    });
   }
 
   private loadPreview(): void {
@@ -294,10 +371,25 @@ class AnnotationExportComponent extends PageComponent implements OnInit {
   }
 }
 
+/**
+ * The API rejects empty optional contributor fields, which formly sets when a
+ * field is cleared.
+ */
+function removeEmptyValues(
+  contributor: CamtrapDpContributor,
+): CamtrapDpContributor {
+  return Object.fromEntries(
+    Object.entries(contributor).filter(([, value]) => value !== ""),
+  );
+}
+
 function getPageInfo(subRoute: ExportRoute): IPageInfo {
   return {
-    pageRoute: exportMenuItems[subRoute],
-    category: exportCategories[subRoute],
+    pageRoute: newExportMenuItems[subRoute],
+    category: newExportCategories[subRoute],
+    menus: {
+      actions: List([exportsMenuItems[subRoute], newExportMenuItems[subRoute]]),
+    },
     resolvers: {
       [projectKey]: projectResolvers.show,
       [regionKey]: regionResolvers.showOptional,
@@ -310,9 +402,9 @@ function getPageInfo(subRoute: ExportRoute): IPageInfo {
   };
 }
 
-AnnotationExportComponent.linkToRoute(getPageInfo("project"))
+ExportNewComponent.linkToRoute(getPageInfo("project"))
   .linkToRoute(getPageInfo("region"))
   .linkToRoute(getPageInfo("site"))
   .linkToRoute(getPageInfo("siteAndRegion"));
 
-export { AnnotationExportComponent };
+export { ExportNewComponent };

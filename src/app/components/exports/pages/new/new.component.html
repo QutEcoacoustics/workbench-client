@@ -118,18 +118,13 @@
     </div>
   </baw-collapsible-section>
 
-  <div
-    class="d-flex flex-wrap justify-content-end align-items-center gap-3 mt-3"
-  >
-    <p id="export-unavailable-message" class="text-muted mb-0">
-      Export generation is not available yet.
-    </p>
+  <div class="d-flex justify-content-end mt-3">
     <button
       id="generate-export-button"
       type="button"
       class="btn btn-primary"
-      disabled
-      aria-describedby="export-unavailable-message"
+      [disabled]="exportType() === 'csv' || exportSubmitting()"
+      (click)="generateExport()"
     >
       Generate export
     </button>

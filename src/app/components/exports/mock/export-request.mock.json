@@ -1,0 +1,47 @@
+{
+  "export": {
+    "export_type": "camtrap_dp",
+    "name": "Wet season 2025",
+    "project_id": 1,
+    "obfuscate_locations": null,
+    "filter": {
+      "and": [
+        {
+          "tags.id": {
+            "in": [1, 2]
+          }
+        },
+        {
+          "sites.id": {
+            "in": [3, 4]
+          }
+        },
+        {
+          "score": {
+            "gteq": 0.5
+          }
+        },
+        {
+          "score": {
+            "lteq": 1
+          }
+        }
+      ]
+    },
+    "options": {
+      "contributors": [
+        {
+          "title": "Jane Smith",
+          "organization": "QUT",
+          "email": "jane.smith@example.com",
+          "path": "https://example.com/jane-smith",
+          "role": "principalInvestigator"
+        }
+      ],
+      "project_capture_method": ["continuous"],
+      "project_sampling_design": "simpleRandom",
+      "forced_timezone": null,
+      "emit_project_license": false
+    }
+  }
+}

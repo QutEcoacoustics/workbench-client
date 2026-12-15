@@ -37,7 +37,7 @@ import { List } from "immutable";
 import { ToastService } from "@services/toasts/toasts.service";
 import { merge, Observable, takeUntil } from "rxjs";
 import { annotationMenuItems } from "@components/annotations/annotation.menu";
-import { exportMenuItems } from "@components/exports/exports.menus";
+import { exportsMenuItems } from "@components/exports/exports.menus";
 import { analysesMenuItem } from "@components/audio-analysis/analysis-jobs.menus";
 import { AuthenticatedImageDirective } from "@directives/image/image.directive";
 import { annotationsImportMenuItem } from "@components/import-annotations/import-annotations.menu";
@@ -53,7 +53,7 @@ export const projectMenuItemActions = [
   newSiteMenuItem,
   assignSiteMenuItem,
   projectAnnotationsModal,
-  exportMenuItems.project,
+  exportsMenuItems.project,
   audioRecordingMenuItems.list.project,
   audioRecordingMenuItems.batch.project,
   harvestsMenuItem,

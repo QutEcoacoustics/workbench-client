@@ -21,6 +21,7 @@ import type { DataRequest } from "@models/data/DataRequest";
 import type { ReportProblem } from "@models/data/ReportProblem";
 import type { Dataset } from "@models/Dataset";
 import type { DatasetItem } from "@models/DatasetItem";
+import type { Export } from "@models/Export";
 import type { Harvest } from "@models/Harvest";
 import type { HarvestItem } from "@models/HarvestItem";
 import type { Permission } from "@models/Permission";
@@ -62,6 +63,7 @@ import type { BookmarksService } from "./bookmark/bookmarks.service";
 import type { DataRequestService } from "./data-request/data-request.service";
 import type { DatasetItemsService } from "./dataset/dataset-items.service";
 import type { DatasetsService } from "./dataset/datasets.service";
+import type { ExportsService } from "./export/exports.service";
 import { GroupedAudioEventsService } from "./grouped-audio-events/grouped-audio-events.service";
 import type {
   HarvestItemsService,
@@ -134,6 +136,7 @@ export const BOOKMARK = new ServiceToken<BookmarksService, Bookmark>("BOOKMARK")
 export const DATASET = new ServiceToken<DatasetsService, Dataset>("DATASET");
 export const DATASET_ITEM = new ServiceToken<DatasetItemsService, DatasetItem>("D_ITEM");
 export const DATA_REQUEST = new ServiceToken<DataRequestService, DataRequest>("DATA_REQUEST");
+export const EXPORT = new ServiceToken<ExportsService, Export>("EXPORT");
 export const HARVEST = new ServiceToken<HarvestsService, Harvest>("HARVEST");
 export const SHALLOW_HARVEST = new ServiceToken<ShallowHarvestsService, Harvest>("SHALLOW_HARVEST");
 export const HARVEST_ITEM = new ServiceToken<HarvestItemsService, HarvestItem>("HARVEST_ITEM");
