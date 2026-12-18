@@ -32,7 +32,7 @@
         }
       ]
     },
-    "options": {
+    "export_options": {
       "contributors": [
         {
           "title": "Jane Smith",
@@ -58,7 +58,7 @@
     "creator_id": 1,
     "created_at": "2026-12-07T01:00:00.000Z",
     "updated_at": "2026-12-07T01:00:00.000Z",
-    "token": "mock-export-download-token",
+    "export_token": "mock-export-download-token",
     "exchange_url": "https://api.ecosounds.org/exports/1/download?token=mock-export-download-token"
   }
 }

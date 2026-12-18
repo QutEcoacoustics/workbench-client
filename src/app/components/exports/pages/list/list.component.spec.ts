@@ -1,5 +1,6 @@
 import { fakeAsync, flush, tick } from "@angular/core/testing";
 import { ExportsService } from "@baw-api/export/exports.service";
+import { exportPollingIntervalMilliseconds } from "@components/exports/services/export-polling.service";
 import { provideMockBawApi } from "@baw-api/provide-baw-ApiMock";
 import { Export, ExportStatus, IExport } from "@models/Export";
 import { Project } from "@models/Project";
@@ -11,7 +12,6 @@ import {
   SpyObject,
 } from "@ngneat/spectator";
 import { ToastService } from "@services/toasts/toasts.service";
-import { DatatableComponent } from "@swimlane/ngx-datatable";
 import { generateBawApiError } from "@test/fakes/BawApiError";
 import { generateExport } from "@test/fakes/Export";
 import { generateProject } from "@test/fakes/Project";
@@ -115,28 +115,6 @@ describe("ExportListComponent", () => {
     expect(rows()[0]).toHaveText("Wet season");
   });
 
-  it("should not let the table widen the page", () => {
-    setup();
-
-    expect(spec.query("ngx-datatable")).toHaveComputedStyle({
-      contain: "inline-size",
-    });
-  });
-
-  it("should resize the table columns when the table width changes", async () => {
-    const recalculate = spyOn(
-      DatatableComponent.prototype,
-      "recalculate",
-    ).and.callThrough();
-    setup();
-    recalculate.calls.reset();
-
-    spec.query<HTMLElement>("ngx-datatable")!.style.width = "300px";
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-
-    expect(recalculate).toHaveBeenCalled();
-  });
-
   it("should not render the page when the project fails to resolve", () => {
     setup([], { failProject: true });
 
@@ -210,7 +188,7 @@ describe("ExportListComponent", () => {
       setup([createExport({ status: "working" })]);
       exportsApi.filter.calls.reset();
 
-      tick(5000);
+      tick(exportPollingIntervalMilliseconds);
       expect(exportsApi.filter).toHaveBeenCalled();
 
       spec.fixture.destroy();
@@ -220,10 +198,10 @@ describe("ExportListComponent", () => {
     it("should stop refreshing once every export has finished", fakeAsync(() => {
       setup([createExport({ status: "working" })]);
       exportsApi.filter.and.callFake(() => of([createExport()]));
-      tick(5000);
+      tick(exportPollingIntervalMilliseconds);
       exportsApi.filter.calls.reset();
 
-      tick(5000);
+      tick(exportPollingIntervalMilliseconds);
 
       expect(exportsApi.filter).not.toHaveBeenCalled();
     }));
@@ -231,7 +209,7 @@ describe("ExportListComponent", () => {
     it("should not refresh the list when every export has finished", fakeAsync(() => {
       setup([createExport({ status: "ready" }), createExport({ status: "failed" })]);
 
-      tick(5000);
+      tick(exportPollingIntervalMilliseconds);
 
       expect(exportsApi.filter).toHaveBeenCalledTimes(1);
     }));

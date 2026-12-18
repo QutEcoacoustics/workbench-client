@@ -19,6 +19,9 @@ export type ExportStatus =
   | "ready"
   | "failed";
 
+/** Statuses that will not change again */
+const finalExportStatuses: ExportStatus[] = ["ready", "failed"];
+
 export type CamtrapDpRole =
   | "contact"
   | "principalInvestigator"
@@ -61,7 +64,7 @@ export interface IExport extends HasCreator {
   exportType?: ExportType;
   projectId?: Id;
   filter?: InnerFilter<AudioEvent>;
-  options?: CamtrapDpOptions;
+  exportOptions?: CamtrapDpOptions;
   obfuscateLocations?: boolean | null;
   status?: ExportStatus;
   error?: string | null;
@@ -71,7 +74,7 @@ export interface IExport extends HasCreator {
   purged?: boolean | null;
   downloadCount?: number | null;
   updatedAt?: DateTimeTimezone | string;
-  token?: string;
+  exportToken?: string;
   exchangeUrl?: string;
 }
 
@@ -87,7 +90,7 @@ export class Export extends AbstractModel<IExport> implements IExport {
   @bawPersistAttr()
   public readonly filter?: InnerFilter<AudioEvent>;
   @bawPersistAttr()
-  public readonly options?: CamtrapDpOptions;
+  public readonly exportOptions?: CamtrapDpOptions;
   @bawPersistAttr()
   public readonly obfuscateLocations?: boolean | null;
   public readonly status?: ExportStatus;
@@ -106,7 +109,7 @@ export class Export extends AbstractModel<IExport> implements IExport {
   @bawDateTime()
   public readonly updatedAt?: DateTimeTimezone;
   /** Only returned by the API when the export is created */
-  public readonly token?: string;
+  public readonly exportToken?: string;
   /** Only returned by the API when the export is created */
   public readonly exchangeUrl?: string;
 
@@ -128,5 +131,10 @@ export class Export extends AbstractModel<IExport> implements IExport {
       !!this.expiresAt &&
       this.expiresAt > DateTime.now()
     );
+  }
+
+  /** Whether the export status can still change */
+  public isGenerating(): boolean {
+    return !finalExportStatuses.includes(this.status!);
   }
 }

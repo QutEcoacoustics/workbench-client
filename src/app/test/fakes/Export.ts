@@ -12,7 +12,7 @@ export function generateExport(data?: Partial<IExport>): Required<IExport> {
     filter: {
       "tags.id": { in: [modelData.id()] },
     } as InnerFilter<AudioEvent>, // TODO Implement with random values
-    options: {
+    exportOptions: {
       contributors: [{ title: modelData.param(), role: "contributor" }],
       projectCaptureMethod: ["continuous"],
       projectSamplingDesign: "simpleRandom",
@@ -33,7 +33,7 @@ export function generateExport(data?: Partial<IExport>): Required<IExport> {
     purged: false,
     downloadCount: modelData.datatype.number(),
     updatedAt: modelData.timestamp(),
-    token: modelData.random.alphaNumeric(32),
+    exportToken: modelData.random.alphaNumeric(32),
     exchangeUrl: modelData.internet.url(),
     ...modelData.model.generateCreator(),
     ...data,

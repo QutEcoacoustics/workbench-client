@@ -28,7 +28,7 @@
         }
       ]
     },
-    "options": {
+    "export_options": {
       "contributors": [
         {
           "title": "Jane Smith",

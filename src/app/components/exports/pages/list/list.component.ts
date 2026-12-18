@@ -1,14 +1,4 @@
-import {
-  AfterViewInit,
-  Component,
-  DestroyRef,
-  ElementRef,
-  OnInit,
-  TemplateRef,
-  inject,
-  signal,
-  viewChild,
-} from "@angular/core";
+import { Component, OnInit, TemplateRef, inject, signal } from "@angular/core";
 import { ActivatedRoute } from "@angular/router";
 import { RenderMode } from "@angular/ssr";
 import { Filters, Meta } from "@baw-api/baw-api.service";
@@ -26,6 +16,7 @@ import {
   newExportMenuItems,
 } from "@components/exports/exports.menus";
 import { ExportRoute } from "@components/exports/exports.routes";
+import { ExportPollingService } from "@components/exports/services/export-polling.service";
 import { DatatableDefaultsDirective } from "@directives/datatable/defaults/defaults.directive";
 import { DatatablePaginationDirective } from "@directives/datatable/pagination/pagination.directive";
 import { BawApiError } from "@helpers/custom-errors/baw-api-error";
@@ -33,14 +24,14 @@ import { defaultSuccessMsg } from "@helpers/formTemplate/formTemplate";
 import { PageComponent } from "@helpers/page/pageComponent";
 import { IPageInfo } from "@helpers/page/pageInfo";
 import { ModalComponent } from "@menu/widget.component";
-import { Export, ExportStatus } from "@models/Export";
+import { Export } from "@models/Export";
 import { Project } from "@models/Project";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { ToastService } from "@services/toasts/toasts.service";
 import { DatetimeComponent } from "@shared/datetime-formats/datetime/datetime/datetime.component";
 import { DeleteModalComponent } from "@shared/delete-modal/delete-modal.component";
 import { UserLinkComponent } from "@shared/user-link/user-link.component";
-import { DatatableComponent, NgxDatatableModule } from "@swimlane/ngx-datatable";
+import { NgxDatatableModule } from "@swimlane/ngx-datatable";
 import { List } from "immutable";
 // TODO: TEMPORARY mock imports, remove with mockExports below
 import { toCamelCase } from "@helpers/case-converter/case-converter";
@@ -52,23 +43,18 @@ import {
   of,
   BehaviorSubject,
   Observable,
-  Subscription,
   takeUntil,
   tap,
-  timer,
 } from "rxjs";
 
 const projectKey = "project";
 const regionKey = "region";
 const siteKey = "site";
-/** How long to wait before refreshing the list while an export is generating */
-const refreshIntervalMilliseconds = 10000;
-/** Statuses after which an export will not change anymore */
-const finalExportStatuses: ExportStatus[] = ["ready", "failed"];
 
 @Component({
   selector: "baw-exports",
   templateUrl: "./list.component.html",
+  providers: [ExportPollingService],
   imports: [
     NgxDatatableModule,
     DatatableDefaultsDirective,
@@ -78,25 +64,17 @@ const finalExportStatuses: ExportStatus[] = ["ready", "failed"];
     UserLinkComponent,
   ],
 })
-class ExportListComponent
-  extends PageComponent
-  implements OnInit, AfterViewInit
-{
+class ExportListComponent extends PageComponent implements OnInit {
   private readonly exportsApi = inject(ExportsService);
   private readonly route = inject(ActivatedRoute);
   private readonly modals = inject(NgbModal);
   private readonly notifications = inject(ToastService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly datatable = viewChild(DatatableComponent);
-  private readonly datatableElement = viewChild(DatatableComponent, {
-    read: ElementRef,
-  });
+  private readonly exportPolling = inject(ExportPollingService);
   // TODO: TEMPORARY, only needed by mockExports
   private readonly associationInjector = inject(ASSOCIATION_INJECTOR);
 
   protected readonly failure = signal(false);
   protected filters$!: BehaviorSubject<Filters<Export>>;
-  private refreshSubscription?: Subscription;
 
   public ngOnInit(): void {
     const models = retrieveResolvers(this.route.snapshot.data as IPageInfo);
@@ -110,22 +88,10 @@ class ExportListComponent
       filter: { projectId: { eq: project.id } },
       sorting: { orderBy: "createdAt", direction: "desc" },
     });
-  }
 
-  public ngAfterViewInit(): void {
-    const datatable = this.datatable();
-    const element: HTMLElement | undefined =
-      this.datatableElement()?.nativeElement;
-    if (!datatable || !element) {
-      return;
-    }
-
-    // After a page reload, the table can measure its width before the page
-    // layout (e.g. the side menu) has finished rendering, which makes its
-    // columns too wide. Recalculating whenever its width changes fixes this.
-    const resizeObserver = new ResizeObserver(() => datatable.recalculate());
-    resizeObserver.observe(element);
-    this.destroyRef.onDestroy(() => resizeObserver.disconnect());
+    this.exportPolling.reload$
+      .pipe(takeUntil(this.unsubscribe))
+      .subscribe(() => this.reloadList());
   }
 
   protected readonly getModels = (
@@ -133,15 +99,11 @@ class ExportListComponent
   ): Observable<Export[]> =>
     // TODO: TEMPORARY mock, restore this.exportsApi.filter(filters)
     of(mockExports(filters, this.associationInjector)).pipe(
-      tap((exports) => this.refreshWhileGenerating(exports)),
+      tap((exports) => this.exportPolling.watch(exports)),
     );
 
   protected downloadUrl(exportModel: Export): string {
     return this.exportsApi.downloadUrl(exportModel);
-  }
-
-  protected isGenerating(exportModel: Export): boolean {
-    return !finalExportStatuses.includes(exportModel.status!);
   }
 
   protected async confirmDeletion(
@@ -170,21 +132,6 @@ class ExportListComponent
 
   protected asExport(model: unknown): Export {
     return model as Export;
-  }
-
-  /**
-   * Exports are generated in the background, so we refresh the list until
-   * every export on the current page has finished.
-   */
-  private refreshWhileGenerating(exports: Export[]): void {
-    this.refreshSubscription?.unsubscribe();
-    if (!exports.some((exportModel) => this.isGenerating(exportModel))) {
-      return;
-    }
-
-    this.refreshSubscription = timer(refreshIntervalMilliseconds)
-      .pipe(takeUntil(this.unsubscribe))
-      .subscribe(() => this.reloadList());
   }
 
   private reloadList(): void {

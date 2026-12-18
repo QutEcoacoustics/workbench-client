@@ -1018,7 +1018,7 @@ describe("ExportNewComponent", () => {
           projectId: project.id,
           filter: searchParameters.toFilter().filter,
           obfuscateLocations: true,
-          options: jasmine.objectContaining({
+          exportOptions: jasmine.objectContaining({
             contributors: [{ title: "Jane Smith", role: "contributor" }],
             projectCaptureMethod: ["continuous"],
             projectSamplingDesign: "simpleRandom",

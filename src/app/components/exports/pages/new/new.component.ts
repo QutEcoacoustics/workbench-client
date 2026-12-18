@@ -329,7 +329,7 @@ class ExportNewComponent extends PageComponent implements OnInit {
       projectId: this.project()!.id,
       filter,
       obfuscateLocations: !preciseCoordinates,
-      options: {
+      exportOptions: {
         ...options,
         contributors: options?.contributors?.map(removeEmptyValues),
         forcedTimezone: options?.forcedTimezone ?? null,
