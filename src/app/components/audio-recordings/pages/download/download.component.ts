@@ -28,6 +28,7 @@ import { Region } from "@models/Region";
 import { Site } from "@models/Site";
 import { NgbDate } from "@ng-bootstrap/ng-bootstrap";
 import { DateTimeFilterComponent } from "@shared/date-time-filter/date-time-filter.component";
+import { DocsComponent } from "@shared/docs/docs.component";
 import { HiddenCopyComponent } from "@shared/hidden-copy/hidden-copy.component";
 import { List } from "immutable";
 import { BehaviorSubject, takeUntil } from "rxjs";
@@ -49,6 +50,7 @@ const siteKey = "site";
     DownloadTableComponent,
     StrongRouteDirective,
     HiddenCopyComponent,
+    DocsComponent,
   ],
 })
 class DownloadAudioRecordingsComponent extends PageComponent implements OnInit {

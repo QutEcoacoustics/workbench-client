@@ -1,11 +1,12 @@
 {
   "endpoints": {
     "environment": "development",
-    "apiRoot": "https://api.staging.ecosounds.org",
-    "clientOrigin": "https://development.ecosounds.org:4200",
+    "apiRoot": "http://development.ecosounds.org:3000",
+    "clientOrigin": "http://development.ecosounds.org:4200",
     "clientDir": "/",
     "oldClientOrigin": "https://api.staging.ecosounds.org",
-    "oldClientBase": "/listen_to/index.html"
+    "oldClientBase": "/listen_to/index.html",
+    "docsRoot": "https://docs-ecosounds-org.netlify.app"
   },
   "keys": {
     "googleMaps": "",

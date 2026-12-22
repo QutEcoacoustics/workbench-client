@@ -69,6 +69,7 @@ export interface Endpoints {
   clientDir: string;
   oldClientOrigin: string;
   oldClientBase: string;
+  docsRoot: string;
 }
 
 export interface Keys {
@@ -148,6 +149,10 @@ export function isConfiguration(
   }
   if (!validateServerOrigin(config.endpoints.clientOrigin, "clientOrigin")) {
     return paramFailure("clientOrigin");
+  }
+
+  if (!validateServerOrigin(config.endpoints.docsRoot, "docsRoot")) {
+    return paramFailure("docsRoot");
   }
 
   const siteUrl = config.endpoints.clientOrigin + config.endpoints.clientDir;

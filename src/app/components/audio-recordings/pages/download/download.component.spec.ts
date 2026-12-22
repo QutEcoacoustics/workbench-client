@@ -401,6 +401,15 @@ describe("DownloadAudioRecordingsComponent", () => {
       expect(spec.query("section")).toContainText("Instructions");
     });
 
+    it("should link to the batch download documentation", () => {
+      setup(defaultProject);
+      spec.detectChanges();
+      expect(spec.query("#download-docs a")).toHaveAttribute(
+        "href",
+        "https://docs.testing.com/downloads/run-downloader/",
+      );
+    });
+
     it("should show a prompt to log in for guest users", () => {
       setup(defaultProject);
       spec.detectChanges();

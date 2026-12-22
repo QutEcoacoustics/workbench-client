@@ -2,6 +2,7 @@ import { ActivatedRouteSnapshot, Params } from "@angular/router";
 import { StrongRouteDirective } from "@directives/strongRoute/strong-route.directive";
 import { IconProp } from "@fortawesome/fontawesome-svg-core";
 import {
+  menuDocsLink,
   menuLink,
   MenuLink,
   MenuRoute,
@@ -283,6 +284,40 @@ describe("MenuLinkComponent", () => {
       );
       spec.detectChanges();
       expect(getLink()).toHaveAttribute({ href: "https://broken_link/10" });
+    });
+
+    it("should not open in a new tab", () => {
+      setup({ link: menuLink({ ...defaultLink }) });
+      spec.detectChanges();
+      expect(getLink()).not.toHaveAttribute("target");
+      expect(getLink()).not.toHaveAttribute("rel");
+    });
+  });
+
+  describe("docs link", () => {
+    function setupDocsLink(): void {
+      setup({ link: menuDocsLink("mailingData", { ...defaultLink }) });
+      spec.detectChanges();
+    }
+
+    it("should link to the docs website", () => {
+      setupDocsLink();
+      expect(getLink()).toHaveAttribute({
+        href: "https://docs.testing.com/mailing-data/",
+      });
+    });
+
+    it("should open in a new tab", () => {
+      setupDocsLink();
+      expect(getLink()).toHaveAttribute({
+        target: "_blank",
+        rel: "help noopener",
+      });
+    });
+
+    it("should tell screen readers the link opens in a new tab", () => {
+      setupDocsLink();
+      expect(spec.query(".visually-hidden")).toHaveText("(opens in a new tab)");
     });
   });
 });

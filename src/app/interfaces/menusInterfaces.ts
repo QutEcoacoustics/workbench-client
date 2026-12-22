@@ -3,6 +3,7 @@ import { Params, RouterStateSnapshot } from "@angular/router";
 import { IconProp } from "@fortawesome/fontawesome-svg-core";
 import { IPageInfo } from "@helpers/page/pageInfo";
 import { MenuModalWithoutAction, WidgetMenuItem } from "@menu/widgetItem";
+import type { DocsLinkKey } from "@services/docs/docs.service";
 import { List } from "immutable";
 import { User } from "../models/User";
 import { StrongRoute } from "./strongRoute";
@@ -141,6 +142,8 @@ export interface MenuLink extends MenuItem {
    * The URL or fragment this link points to
    */
   uri: Href;
+  /** Docs article to link to */
+  docs?: DocsLinkKey;
 }
 
 export function menuLink<T extends Omit<MenuLink, "kind">>(item: T): MenuLink {
@@ -149,6 +152,20 @@ export function menuLink<T extends Omit<MenuLink, "kind">>(item: T): MenuLink {
     active: false,
     indentation: 0,
   });
+}
+
+/** Creates a menu link to a docs article */
+export function menuDocsLink<T extends Omit<MenuLink, "kind" | "uri" | "docs">>(
+  docs: DocsLinkKey,
+  item: T,
+): MenuLink {
+  // url is set by DocsService
+  return menuLink({ ...item, docs, uri: () => "" });
+}
+
+/** Is this a docs link */
+export function isDocsLink(item: any): item is MenuLink & { docs: DocsLinkKey } {
+  return isExternalLink(item) && !!item.docs;
 }
 
 export interface TitleOptionsHash {

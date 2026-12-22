@@ -40,6 +40,7 @@ export const testApiConfig = new Configuration({
     clientDir: "/website",
     oldClientOrigin: websiteHttpUrl,
     oldClientBase: `${assetRoot}/old-client/index.html`,
+    docsRoot: "https://docs.testing.com",
   },
   keys: {
     googleMaps: "mock-api-key",

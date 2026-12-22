@@ -13,7 +13,7 @@ import {
   loginMenuItem,
   registerMenuItem,
 } from "@components/security/security.menus";
-import { sendAudioMenuItem } from "@components/send-audio/send-audio.menus";
+import { sendAudioDocsMenuItem } from "@components/send-audio/send-audio.menus";
 import { statisticsMenuItem } from "@components/statistics/statistics.menus";
 import { websiteStatusMenuItem } from "@components/website-status/website-status.menu";
 import { Category, NavigableMenuItem } from "@interfaces/menusInterfaces";
@@ -46,7 +46,7 @@ export class DefaultMenu {
         myAnnotationsMenuItem,
         libraryMenuItem,
         dataRequestMenuItem,
-        sendAudioMenuItem,
+        sendAudioDocsMenuItem,
         reportProblemMenuItem,
         statisticsMenuItem,
         websiteStatusMenuItem,
