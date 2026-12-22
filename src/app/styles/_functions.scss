@@ -8,7 +8,7 @@
 ///   higher the value, the more colours which will output as white. If threshold
 ///   matches the lightness value, it will return grey
 @function contrast($lightness, $threshold) {
-  @return hsl(0, 0%, calc((#{$lightness} - #{$threshold}) * -100));
+  @return hsl(0, 0%, clamp(0%, calc((#{$lightness} - #{$threshold}) * -100), 100%));
 }
 
 /// Templates calculations of a lighter value for a hsl variable so that css
@@ -17,7 +17,7 @@
 /// @param {percentage} $lightness - Lightness value of the colour
 /// @param {percentage} $offset - Amount to increase lightness by
 @function lighten($lightness, $offset) {
-  @return calc(#{$lightness} + #{$offset});
+  @return clamp(0%, calc(#{$lightness} + #{$offset}), 100%);
 }
 
 /// Templates calculations of a darker value for a hsl variable so that css
@@ -26,7 +26,7 @@
 /// @param {percentage} $lightness - Lightness value of the colour
 /// @param {percentage} $offset - Amount to decrease lightness by
 @function darken($lightness, $offset) {
-  @return calc(#{$lightness} - #{$offset});
+  @return clamp(0%, calc(#{$lightness} - #{$offset}), 100%);
 }
 
 /// Create variant values for a specific property. This will use the css
