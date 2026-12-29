@@ -9,6 +9,7 @@ import {
   isAdminPredicate,
   isLoggedInPredicate,
   isProjectEditorPredicate,
+  projectGroup,
 } from "src/app/app.menus";
 import { CommonRouteTitles } from "src/app/stringConstants";
 import {
@@ -83,7 +84,8 @@ export const projectMenuItem = menuRoute({
 
 export const editProjectMenuItem = menuRoute({
   icon: defaultEditIcon,
-  label: "Edit this project",
+  label: "Edit",
+  group: projectGroup,
   parent: projectMenuItem,
   predicate: isProjectEditorPredicate,
   route: projectMenuItem.route.add("edit"),
@@ -93,7 +95,8 @@ export const editProjectMenuItem = menuRoute({
 
 export const editProjectPermissionsMenuItem = menuRoute({
   icon: defaultPermissionsIcon,
-  label: "Edit permissions",
+  label: "Permissions",
+  group: projectGroup,
   parent: projectMenuItem,
   predicate: isProjectEditorPredicate,
   route: editProjectPermissionsRoute,
@@ -103,6 +106,7 @@ export const editProjectPermissionsMenuItem = menuRoute({
 export const assignSiteMenuItem = menuRoute({
   icon: ["fas", "toolbox"],
   label: "Assign sites",
+  group: projectGroup,
   parent: projectMenuItem,
   // This is an admin only tool
   predicate: isAdminPredicate,

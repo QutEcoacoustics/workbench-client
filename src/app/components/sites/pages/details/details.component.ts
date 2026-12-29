@@ -47,27 +47,27 @@ import {
 } from "../../sites.menus";
 
 export const siteMenuItemActions = [
-  annotationMenuItems.map.site,
-  deleteSiteModal,
-  visualizeMenuItem,
-  siteAnnotationsModal,
   editSiteMenuItem,
+  deleteSiteModal,
   audioRecordingMenuItems.list.site,
   audioRecordingMenuItems.batch.site,
-  reportMenuItems.new.site,
+  visualizeMenuItem,
   annotationMenuItems.search.site,
+  annotationMenuItems.map.site,
+  reportMenuItems.new.site,
+  siteAnnotationsModal,
 ];
 
 export const pointMenuItemActions = [
-  deletePointModal,
-  visualizeMenuItem,
-  pointAnnotationsModal,
   editPointMenuItem,
+  deletePointModal,
   audioRecordingMenuItems.list.siteAndRegion,
   audioRecordingMenuItems.batch.siteAndRegion,
-  reportMenuItems.new.siteAndRegion,
+  visualizeMenuItem,
   annotationMenuItems.search.siteAndRegion,
   annotationMenuItems.map.siteAndRegion,
+  reportMenuItems.new.siteAndRegion,
+  pointAnnotationsModal,
 ];
 
 const projectKey = "project";

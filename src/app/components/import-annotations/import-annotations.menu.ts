@@ -1,5 +1,9 @@
 import { Category, menuRoute } from "@interfaces/menusInterfaces";
-import { defaultEditIcon, isLoggedInPredicate } from "src/app/app.menus";
+import {
+  annotationsGroup,
+  defaultEditIcon,
+  isLoggedInPredicate,
+} from "src/app/app.menus";
 import { projectMenuItem } from "@components/projects/projects.menus";
 import { retrieveResolvedModel } from "@baw-api/resolver-common";
 import { RouterStateSnapshot } from "@angular/router";
@@ -20,7 +24,8 @@ export const annotationsImportCategory: Category = {
 
 export const annotationsImportMenuItem = menuRoute({
   icon: ["fas", "file-import"],
-  label: "Import Annotations",
+  label: "Import",
+  group: annotationsGroup,
   parent: projectMenuItem,
   predicate: isLoggedInPredicate,
   route: annotationsImportRoute,

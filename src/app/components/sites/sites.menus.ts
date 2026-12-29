@@ -8,6 +8,7 @@ import {
   defaultNewIcon,
   isLoggedInPredicate,
   isProjectEditorPredicate,
+  siteGroup,
 } from "src/app/app.menus";
 import { CommonRouteTitles } from "src/app/stringConstants";
 import { projectMenuItem } from "../projects/projects.menus";
@@ -53,7 +54,8 @@ export const siteAnnotationsMenuItem = menuItem({
 
 export const editSiteMenuItem = menuRoute({
   icon: defaultEditIcon,
-  label: "Edit this site",
+  label: "Edit",
+  group: siteGroup,
   parent: siteMenuItem,
   predicate: isProjectEditorPredicate,
   route: siteMenuItem.route.add("edit"),

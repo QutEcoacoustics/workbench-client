@@ -39,15 +39,15 @@ import { SiteMapComponent } from "../../../projects/components/site-map/site-map
 import { SiteCardComponent } from "../../../projects/components/site-card/site-card.component";
 
 export const regionMenuItemActions = [
-  deleteRegionModal,
   newPointMenuItem,
-  visualizeMenuItem,
   editRegionMenuItem,
+  deleteRegionModal,
   audioRecordingMenuItems.list.region,
   audioRecordingMenuItems.batch.region,
-  reportMenuItems.new.region,
+  visualizeMenuItem,
   annotationMenuItems.search.region,
   annotationMenuItems.map.region,
+  reportMenuItems.new.region,
   regionAnnotationsModal,
 ];
 

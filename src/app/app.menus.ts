@@ -1,5 +1,6 @@
 import { IconProp } from "@fortawesome/fontawesome-svg-core";
 import { IPageInfo } from "@helpers/page/pageInfo";
+import { LabelAndIcon } from "@interfaces/menusInterfaces";
 import { environment } from "src/environments/environment";
 import { Project } from "./models/Project";
 import { User } from "./models/User";
@@ -12,6 +13,14 @@ export const defaultNewIcon: IconProp = ["fas", "plus"];
 export const defaultPermissionsIcon: IconProp = ["fas", "key"];
 export const defaultUserIcon: IconProp = ["fas", "user"];
 export const defaultAnnotationDownloadIcon: IconProp = ["fas", "file-download"];
+
+/** Groups used to organize related menu items */
+export const projectGroup: LabelAndIcon = { icon: ["fas", "globe-asia"], label: "Project" };
+export const regionGroup: LabelAndIcon = { icon: ["fas", "map-marked-alt"], label: "Site" };
+export const siteGroup: LabelAndIcon = { icon: ["fas", "map-marker-alt"], label: "Site" };
+export const pointGroup: LabelAndIcon = { icon: ["fas", "map-marker-alt"], label: "Point" };
+export const recordingsGroup: LabelAndIcon = { icon: ["fas", "file-archive"], label: "Recordings" };
+export const annotationsGroup: LabelAndIcon = { icon: ["fas", "layer-group"], label: "Annotations" };
 
 /**
  * Returns true only if user is a guest

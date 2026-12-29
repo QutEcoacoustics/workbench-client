@@ -25,38 +25,43 @@
         <hr class="w-100" />
       }
 
-      <!-- Normal links -->
-      @for (link of formattedLinks; track link; let i = $index) {
-        <li
-          class="nav-item menu-link"
-          [style.padding-left]="calculateIndentation(link) + 'em'"
-        >
-          <!-- Modal widget button -->
-          @if (isModal(link)) {
-            <baw-menu-button
-              class="button"
-              [link]="link"
-              [tooltip]="link.tooltip(user)"
-            ></baw-menu-button>
-          }
-
-          <!-- Action menu button-->
-          @if (isAction(link)) {
-            <baw-menu-button
-              class="action"
-              [link]="link"
-              [tooltip]="link.tooltip(user)"
-            ></baw-menu-button>
-          }
-
-          <!-- Internal/External menu buttons -->
-          @if (isInternalLink(link) || isExternalLink(link)) {
-            <baw-menu-link
-              [link]="link"
-              [tooltip]="link.tooltip(user)"
-            ></baw-menu-link>
-          }
-        </li>
+      @for (link of formattedLinks; track link) {
+        @if (isGroup(link)) {
+          <li class="nav-item menu-group">
+            <h6 class="m-0">
+              <button
+                type="button"
+                class="group-toggle nav-link text-body w-100 d-flex align-items-center"
+                [attr.aria-expanded]="!isCollapsed(link)"
+                [attr.aria-controls]="'menu-group-' + link.label"
+                (click)="toggleGroup(link)"
+              >
+                <fa-icon class="me-1" [icon]="link.icon"></fa-icon>
+                {{ link.label }}
+                <fa-icon
+                  class="ms-auto"
+                  [icon]="['fas', isCollapsed(link) ? 'chevron-down' : 'chevron-up']"
+                ></fa-icon>
+              </button>
+            </h6>
+            <ul
+              class="nav ps-3"
+              [id]="'menu-group-' + link.label"
+              [attr.aria-label]="link.label"
+              [ngbCollapse]="isCollapsed(link)"
+            >
+              @for (item of link.items; track item) {
+                <ng-container
+                  *ngTemplateOutlet="menuLink; context: { $implicit: item }"
+                ></ng-container>
+              }
+            </ul>
+          </li>
+        } @else {
+          <ng-container
+            *ngTemplateOutlet="menuLink; context: { $implicit: link }"
+          ></ng-container>
+        }
       }
 
       <hr class="w-100" />
@@ -68,3 +73,37 @@
     </ul>
   </nav>
 }
+
+<!-- Normal links -->
+<ng-template #menuLink let-link>
+  <li
+    class="nav-item menu-link"
+    [style.padding-left]="calculateIndentation(link) + 'em'"
+  >
+    <!-- Modal widget button -->
+    @if (isModal(link)) {
+      <baw-menu-button
+        class="button"
+        [link]="link"
+        [tooltip]="link.tooltip(user)"
+      ></baw-menu-button>
+    }
+
+    <!-- Action menu button-->
+    @if (isAction(link)) {
+      <baw-menu-button
+        class="action"
+        [link]="link"
+        [tooltip]="link.tooltip(user)"
+      ></baw-menu-button>
+    }
+
+    <!-- Internal/External menu buttons -->
+    @if (isInternalLink(link) || isExternalLink(link)) {
+      <baw-menu-link
+        [link]="link"
+        [tooltip]="link.tooltip(user)"
+      ></baw-menu-link>
+    }
+  </li>
+</ng-template>

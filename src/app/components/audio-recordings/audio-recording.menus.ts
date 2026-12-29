@@ -12,6 +12,7 @@ import {
   menuRoute,
 } from "@interfaces/menusInterfaces";
 import { AudioRecording } from "@models/AudioRecording";
+import { recordingsGroup } from "src/app/app.menus";
 import {
   audioRecordingBatchRoutes,
   audioRecordingRoutes,
@@ -33,7 +34,8 @@ function makeListMenuItem(
 ): MenuRoute {
   return menuRoute({
     icon: ["fas", "file-archive"],
-    label: "Audio Recordings",
+    label: "List",
+    group: recordingsGroup,
     tooltip: () => "View associated audio recordings",
     route: audioRecordingsRoutes[subRoute],
     parent,
@@ -63,7 +65,8 @@ function makeDetailsMenuItem(subRoute: RecordingRoute): MenuRoute {
 function makeBatchMenuItem(subRoute: RecordingRoute): MenuRoute {
   return menuRoute({
     icon: ["fas", "file-download"],
-    label: "Download Recordings",
+    label: "Download",
+    group: recordingsGroup,
     tooltip: () => "Download multiple audio recordings",
     // TODO Create base route in future
     disabled: subRoute === "base",

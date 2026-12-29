@@ -1,13 +1,18 @@
 import { menuModal } from "@menu/widgetItem";
 import { AnnotationDownloadComponent } from "@shared/annotation-download/annotation-download.component";
-import { defaultAnnotationDownloadIcon } from "src/app/app.menus";
+import {
+  annotationsGroup,
+  defaultAnnotationDownloadIcon,
+  pointGroup,
+} from "src/app/app.menus";
 import { pointMenuItem } from "./points.menus";
 import { deleteSiteModal } from "./sites.modals";
 import { DeleteSiteModalComponent } from "./components/delete-site-modal/delete-site-modal.component";
 
 export const pointAnnotationsModal = menuModal({
   icon: defaultAnnotationDownloadIcon,
-  label: "Download Annotations",
+  label: "Download",
+  group: annotationsGroup,
   tooltip: () => "Download annotations for this point",
   component: AnnotationDownloadComponent,
   modalOpts: {},
@@ -15,7 +20,8 @@ export const pointAnnotationsModal = menuModal({
 
 export const deletePointModal = menuModal({
   ...deleteSiteModal,
-  label: "Delete point",
+  label: "Delete",
+  group: pointGroup,
   parent: pointMenuItem,
   tooltip: () => "Delete this point",
   component: DeleteSiteModalComponent,

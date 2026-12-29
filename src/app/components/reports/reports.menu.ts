@@ -4,6 +4,7 @@ import { pointMenuItem } from "@components/sites/points.menus";
 import { siteMenuItem } from "@components/sites/sites.menus";
 import { Category, MenuRoute, menuRoute } from "@interfaces/menusInterfaces";
 
+import { annotationsGroup } from "src/app/app.menus";
 import {
   ReportRoute,
   eventReportRoute,
@@ -47,7 +48,8 @@ function makeNewEventReportMenuItem(
 ): MenuRoute {
   return menuRoute({
     icon: ["fas", "file-circle-plus"],
-    label: "New Annotation Report",
+    label: "New report",
+    group: annotationsGroup,
     tooltip: () => "New annotation report",
     route: newEventReportRoute[subRoute],
     parent,

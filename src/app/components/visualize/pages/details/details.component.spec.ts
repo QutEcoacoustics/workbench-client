@@ -11,5 +11,5 @@ describe("VisualizeComponent", () => {
     "Audio distribution"
   );
 
-  assertPageInfo(VisualizeComponent, "View Timeline");
+  assertPageInfo(VisualizeComponent, "Timeline");
 });

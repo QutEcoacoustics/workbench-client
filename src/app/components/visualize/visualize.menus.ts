@@ -1,4 +1,5 @@
 import { Category, menuRoute } from "@interfaces/menusInterfaces";
+import { recordingsGroup } from "src/app/app.menus";
 import { visualizeRoute } from "./visualize.routes";
 
 export const visualizeCategory: Category = {
@@ -9,7 +10,8 @@ export const visualizeCategory: Category = {
 
 export const visualizeMenuItem = menuRoute({
   icon: visualizeCategory.icon,
-  label: "View Timeline",
+  label: "Timeline",
+  group: recordingsGroup,
   route: visualizeRoute,
   tooltip: () =>
     "Explore the timeline of audio recordings through visualization",

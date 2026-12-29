@@ -34,6 +34,7 @@ import { MenuService } from "@services/menu/menu.service";
 import { IconsModule } from "@shared/icons/icons.module";
 import {
   generateMenuAction,
+  generateMenuGroup,
   generateMenuLink,
   generateMenuModalWithoutAction,
   generateMenuRoute,
@@ -465,6 +466,30 @@ describe("MenuComponent", () => {
       setup({ menuType: "action", links: OrderedSet([defaultMenuRoute]) });
       spec.detectChanges();
       expect(getMenuRoutes()[0].link).toBe(defaultMenuRoute);
+    });
+  });
+
+  describe("groups", () => {
+    const groups = () => spec.queryAll("li.menu-group");
+    const groupLabels = () =>
+      spec
+        .queryAll(".menu-group .menu-link #label")
+        .map((label) => label.textContent!.trim());
+
+    it("should show the group label and items", () => {
+      const group = generateMenuGroup({
+        items: [defaultMenuRoute, defaultMenuLink, defaultMenuModal],
+      });
+      setup({ menuType: "action", links: OrderedSet([group]) });
+      spec.detectChanges();
+
+      expect(groups()).toHaveLength(1);
+      expect(groups()[0].querySelector("h6")).toHaveText(group.label);
+      expect(groupLabels()).toEqual([
+        defaultMenuRoute.label,
+        defaultMenuLink.label,
+        defaultMenuModal.label,
+      ]);
     });
   });
 

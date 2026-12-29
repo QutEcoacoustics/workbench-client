@@ -232,7 +232,7 @@ describe("AnnotationMapPageComponent", () => {
     modalSpy?.dismissAll();
   });
 
-  assertPageInfo(AnnotationMapPageComponent, "Annotation Map");
+  assertPageInfo(AnnotationMapPageComponent, "Map");
 
   it("should create", fakeAsync(() => {
     setup();
