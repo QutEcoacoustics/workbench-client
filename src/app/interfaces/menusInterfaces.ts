@@ -81,6 +81,9 @@ export type UserCallback<T> = null | ((user: User, data?: any) => T);
 export interface MenuItem extends LabelAndIcon {
   kind: MenuItemKinds;
 
+  /** The group this item is shown under in menus, breadcrumbs, and titles */
+  group?: LabelAndIcon;
+
   /** Menu parent */
   parent?: MenuRoute;
 
@@ -215,6 +218,24 @@ export function menuAction<T extends Omit<MenuAction, "kind">>(
 export type AnyMenuItem = MenuAction | MenuLink | MenuRoute;
 
 /**
+ * A labelled group of related menu items.
+ * Created by the menu service from items which share the same `group`.
+ *
+ * @extends LabelAndIcon
+ */
+export interface MenuGroup extends LabelAndIcon {
+  kind: "MenuGroup";
+  /** Items in the order they should be shown */
+  items: (AnyMenuItem | MenuModalWithoutAction)[];
+}
+
+export function menuGroup<T extends Omit<MenuGroup, "kind">>(
+  item: T,
+): MenuGroup {
+  return Object.assign(item, { kind: "MenuGroup" as const });
+}
+
+/**
  * Any Menu Item  discriminated union. This is used to store any menu item,
  * that you can navigate to (i.e. not a button/action), together in a collection.
  */
@@ -245,6 +266,15 @@ export function isInternalRoute(item: any): item is MenuRoute {
  */
 export function isExternalLink(item: any): item is MenuLink {
   return item.kind === "MenuLink";
+}
+
+/**
+ * Determines if a menu item is a group of menu items
+ *
+ * @param item Menu item
+ */
+export function isMenuGroup(item: any): item is MenuGroup {
+  return item.kind === "MenuGroup";
 }
 
 /**

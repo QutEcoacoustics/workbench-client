@@ -8,6 +8,7 @@ import {
   defaultEditIcon,
   defaultNewIcon,
   isProjectEditorPredicate,
+  regionGroup,
 } from "src/app/app.menus";
 import { CommonRouteTitles } from "src/app/stringConstants";
 import {
@@ -67,7 +68,8 @@ export const newRegionMenuItem = menuRoute({
 
 export const editRegionMenuItem = menuRoute({
   icon: defaultEditIcon,
-  label: "Edit this site",
+  label: "Edit",
+  group: regionGroup,
   parent: regionMenuItem,
   predicate: isProjectEditorPredicate,
   route: regionMenuItem.route.add("edit"),

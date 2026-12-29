@@ -2,6 +2,8 @@ import {
   Category,
   MenuAction,
   menuAction,
+  MenuGroup,
+  menuGroup,
   MenuLink,
   menuLink,
   MenuRoute,
@@ -19,6 +21,15 @@ export function generateCategory(data?: Partial<Category>): Category {
     route: StrongRoute.newRoot().addFeatureModule(modelData.random.word()),
     ...data,
   };
+}
+
+export function generateMenuGroup(data?: Partial<MenuGroup>): MenuGroup {
+  return menuGroup({
+    icon: modelData.icon(),
+    label: modelData.random.word(),
+    items: [generateMenuRoute(), generateMenuLink()],
+    ...data,
+  });
 }
 
 export function generateMenuRoute(data?: Partial<MenuRoute>): MenuRoute {

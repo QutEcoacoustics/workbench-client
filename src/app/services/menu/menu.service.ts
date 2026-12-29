@@ -15,6 +15,8 @@ import { withUnsubscribe } from "@helpers/unsubscribe/unsubscribe";
 import {
   AnyMenuItem,
   LabelAndIcon,
+  MenuGroup,
+  menuGroup,
   MenuRoute,
   NavigableMenuItem,
 } from "@interfaces/menusInterfaces";
@@ -36,9 +38,11 @@ export interface MenuServiceData {
   pageInfo: IPageInfo;
 }
 
+type ActionMenuLink = AnyMenuItem | MenuModalWithoutAction | MenuGroup;
+
 export interface ActionMenuData {
   title: LabelAndIcon;
-  links: OrderedSet<AnyMenuItem | MenuModalWithoutAction>;
+  links: OrderedSet<ActionMenuLink>;
   widgets: OrderedSet<WidgetMenuItem>;
 }
 
@@ -220,11 +224,6 @@ export class MenuService extends withUnsubscribe() {
   }
 
   private getActionMenuData(): ActionMenuData {
-    const links =
-      this.pageInfo.menus?.actions
-        ?.filter(this.filterByPredicate)
-        ?.sort(this.sortByOrderAndIndentation)
-        ?.toOrderedSet() ?? OrderedSet();
     const widgets =
       this.pageInfo.menus?.actionWidgets
         ?.filter(this.filterByPredicate)
@@ -232,9 +231,38 @@ export class MenuService extends withUnsubscribe() {
 
     return {
       title: this.pageInfo.category ?? this.defaultMenu.defaultCategory,
-      links,
+      links: this.getActionMenuLinks(),
       widgets,
     };
+  }
+
+  private getActionMenuLinks(): OrderedSet<ActionMenuLink> {
+    const actions = this.pageInfo.menus?.actions?.toArray() ?? [];
+    const visible = actions.filter(this.filterByPredicate);
+
+    // Menus with groups keep the order they were defined in
+    return actions.some((link) => link?.group)
+      ? OrderedSet(this.groupLinks(visible))
+      : OrderedSet(visible.sort(this.sortByOrderAndIndentation));
+  }
+
+  /** Combine items which share a group. Single items are not grouped */
+  private groupLinks(
+    links: (AnyMenuItem | MenuModalWithoutAction)[]
+  ): ActionMenuLink[] {
+    return links.flatMap((link): ActionMenuLink[] => {
+      if (!link.group) {
+        return [link];
+      }
+
+      const items = links.filter(({ group }) => group === link.group);
+      if (items.length === 1) {
+        return [link];
+      }
+
+      // Show the group where its first item was defined
+      return link === items[0] ? [menuGroup({ ...link.group, items })] : [];
+    });
   }
 
   private getSecondaryMenuData(): SecondaryMenuData {

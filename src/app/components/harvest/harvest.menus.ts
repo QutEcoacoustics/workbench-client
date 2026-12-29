@@ -4,7 +4,10 @@ import { projectMenuItem } from "@components/projects/projects.menus";
 import { IPageInfo } from "@helpers/page/pageInfo";
 import { Category, menuRoute } from "@interfaces/menusInterfaces";
 import { Project } from "@models/Project";
-import { isProjectEditorPredicate } from "src/app/app.menus";
+import {
+  isProjectEditorPredicate,
+  recordingsGroup,
+} from "src/app/app.menus";
 import { harvestRoute, harvestsRoute, newHarvestRoute } from "./harvest.routes";
 
 export const createHarvestPredicate = (_: any, data: IPageInfo): boolean => {
@@ -20,7 +23,8 @@ export const harvestsCategory: Category = {
 
 export const harvestsMenuItem = menuRoute({
   icon: ["fas", "cloud"],
-  label: "Recording Uploads",
+  label: "Uploads",
+  group: recordingsGroup,
   parent: projectMenuItem,
   predicate: isProjectEditorPredicate,
   route: harvestsRoute,

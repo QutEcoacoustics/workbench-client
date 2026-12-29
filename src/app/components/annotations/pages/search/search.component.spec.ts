@@ -201,7 +201,7 @@ describe("AnnotationSearchComponent", () => {
     setup();
   }));
 
-  assertPageInfo(AnnotationSearchComponent, "Search Annotations");
+  assertPageInfo(AnnotationSearchComponent, "Search");
 
   it("should create", () => {
     expect(spec.component).toBeInstanceOf(AnnotationSearchComponent);

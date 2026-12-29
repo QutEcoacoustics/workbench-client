@@ -42,7 +42,7 @@ describe("PermissionsComponent", () => {
     defaultProject = new Project(generateProject());
   });
 
-  assertPageInfo(PermissionsComponent, "Edit Permissions");
+  assertPageInfo(PermissionsComponent, "Permissions");
 
   it("should create", () => {
     configureTestingModule(defaultProject);

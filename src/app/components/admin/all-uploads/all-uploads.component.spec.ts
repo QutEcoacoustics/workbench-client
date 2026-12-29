@@ -70,7 +70,7 @@ describe("AllUploadsComponent", () => {
   beforeEach(() => setup());
 
   assertPageInfo(AllUploadsComponent, [
-    "Recording Uploads",
+    "Uploads",
     "All Recording Uploads",
   ]);
 

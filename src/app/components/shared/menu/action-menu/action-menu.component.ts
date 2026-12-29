@@ -1,6 +1,6 @@
 ﻿import { Component, Input, OnInit, inject } from "@angular/core";
 import { withUnsubscribe } from "@helpers/unsubscribe/unsubscribe";
-import { AnyMenuItem, LabelAndIcon } from "@interfaces/menusInterfaces";
+import { AnyMenuItem, LabelAndIcon, MenuGroup } from "@interfaces/menusInterfaces";
 import { MenuModalWithoutAction, WidgetMenuItem } from "@menu/widgetItem";
 import { MenuService } from "@services/menu/menu.service";
 import { Set } from "immutable";
@@ -31,7 +31,7 @@ export class ActionMenuComponent extends withUnsubscribe() implements OnInit {
   @Input() public isSideNav!: boolean;
 
   public title!: LabelAndIcon;
-  public links!: Set<AnyMenuItem | MenuModalWithoutAction>;
+  public links!: Set<AnyMenuItem | MenuModalWithoutAction | MenuGroup>;
   public widgets!: Set<WidgetMenuItem>;
 
   public ngOnInit(): void {

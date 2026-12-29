@@ -19,7 +19,7 @@ describe("AudioRecordingsListComponent", () => {
 
   beforeEach(() => setup());
 
-  assertPageInfo(AudioRecordingsListComponent, "Audio Recordings");
+  assertPageInfo(AudioRecordingsListComponent, "List");
 
   it("should create", () => {
     expect(spectator.component).toBeInstanceOf(AudioRecordingsListComponent);

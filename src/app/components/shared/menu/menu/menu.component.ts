@@ -7,14 +7,16 @@ import {
   isButton,
   isExternalLink,
   isInternalRoute,
+  isMenuGroup,
   LabelAndIcon,
+  MenuGroup,
 } from "@interfaces/menusInterfaces";
 import { User } from "@models/User";
-import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { NgbCollapse, NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { MenuService } from "@services/menu/menu.service";
 import { Set } from "immutable";
 import { FaIconComponent } from "@fortawesome/angular-fontawesome";
-import { UpperCasePipe } from "@angular/common";
+import { NgTemplateOutlet, UpperCasePipe } from "@angular/common";
 import { ModalComponent } from "../widgets/widget.component";
 import { WidgetDirective } from "../widgets/widget.directive";
 import {
@@ -40,6 +42,8 @@ import { MenuLinkComponent } from "../link/link.component";
     MenuButtonComponent,
     MenuLinkComponent,
     WidgetDirective,
+    NgbCollapse,
+    NgTemplateOutlet,
     UpperCasePipe,
   ],
 })
@@ -50,19 +54,21 @@ export class MenuComponent implements OnChanges, AfterViewInit {
 
   @Input() public isSideNav!: boolean;
   @Input() public title?: LabelAndIcon;
-  @Input() public links!: Set<AnyMenuItem | MenuModalWithoutAction>;
+  @Input() public links!: Set<AnyMenuItem | MenuModalWithoutAction | MenuGroup>;
   @Input() public menuType!: MenuType;
   @Input() public widgets?: Set<WidgetMenuItem>;
   @ViewChild(WidgetDirective, { read: ViewContainerRef })
   private menuWidget!: ViewContainerRef;
+  private collapsedGroups: Set<string> = Set();
 
-  public formattedLinks: Set<AnyMenuItem | MenuModal> = Set();
+  public formattedLinks: Set<AnyMenuItem | MenuModal | MenuGroup> = Set();
   public user!: User;
 
   public isInternalLink = isInternalRoute;
   public isExternalLink = isExternalLink;
   public isAction = isButton;
   public isModal = isMenuModal;
+  public isGroup = isMenuGroup;
 
   public ngOnChanges(changes: SimpleChanges): void {
     this.links ??= Set();
@@ -108,14 +114,34 @@ export class MenuComponent implements OnChanges, AfterViewInit {
     return this.isSecondaryMenu() && link.indentation ? link.indentation : 0;
   }
 
+  /** Is the menu group collapsed */
+  public isCollapsed(group: MenuGroup): boolean {
+    return this.collapsedGroups.has(group.label);
+  }
+
+  /** Collapse or expand a menu group */
+  public toggleGroup({ label }: MenuGroup): void {
+    this.collapsedGroups = this.collapsedGroups.has(label)
+      ? this.collapsedGroups.delete(label)
+      : this.collapsedGroups.add(label);
+  }
+
   /** Update modal menu items to include an action which will open/close the modal */
-  private setModalActions(): Set<AnyMenuItem | MenuModal> {
-    return (
-      // Change modal menu item links into menu actions
-      this.links.map((link) =>
-        isMenuModal(link) ? this.createModalAction(link) : link
-      )
-    );
+  private setModalActions(): Set<AnyMenuItem | MenuModal | MenuGroup> {
+    return this.links.map((link) => {
+      if (isMenuGroup(link)) {
+        return { ...link, items: link.items.map((item) => this.setModalAction(item)) };
+      }
+
+      return this.setModalAction(link);
+    });
+  }
+
+  /** Change modal menu item links into menu actions */
+  private setModalAction(
+    link: AnyMenuItem | MenuModalWithoutAction
+  ): AnyMenuItem | MenuModal {
+    return isMenuModal(link) ? this.createModalAction(link) : link;
   }
 
   /**

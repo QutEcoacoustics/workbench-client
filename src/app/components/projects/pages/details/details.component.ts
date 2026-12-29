@@ -45,21 +45,28 @@ import { SiteMapComponent } from "../../components/site-map/site-map.component";
 import { SiteCardComponent } from "../../components/site-card/site-card.component";
 
 export const projectMenuItemActions = [
-  visualizeMenuItem,
+  newSiteMenuItem,
+
+  // Project group
   editProjectMenuItem,
   editProjectPermissionsMenuItem,
-  deleteProjectModal,
-  newSiteMenuItem,
   assignSiteMenuItem,
-  projectAnnotationsModal,
+  deleteProjectModal,
+
+  // Recordings group
   audioRecordingMenuItems.list.project,
   audioRecordingMenuItems.batch.project,
   harvestsMenuItem,
-  reportMenuItems.new.project,
+  visualizeMenuItem,
+
+  // Annotations group
   annotationMenuItems.search.project,
-  analysesMenuItem,
-  annotationsImportMenuItem,
   annotationMenuItems.map.project,
+  reportMenuItems.new.project,
+  annotationsImportMenuItem,
+  projectAnnotationsModal,
+
+  analysesMenuItem,
 ];
 
 const projectKey = "project";

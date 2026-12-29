@@ -117,7 +117,7 @@ describe("AnnotationsListComponent", () => {
     modalService.dismissAll();
   });
 
-  assertPageInfo(AnnotationsListComponent, "Import Annotations");
+  assertPageInfo(AnnotationsListComponent, "Import");
 
   it("should create", () => {
     expect(spec.component).toBeInstanceOf(AnnotationsListComponent);

@@ -13,7 +13,9 @@ import { IPageInfo, isIPageInfo } from "@helpers/page/pageInfo";
 import {
   AnyMenuItem,
   Category,
+  LabelAndIcon,
   MenuAction,
+  menuGroup,
   MenuItem,
   MenuLink,
   MenuRoute,
@@ -394,6 +396,15 @@ describe("MenuService", () => {
       );
     });
 
+    it("should not include the group in the breadcrumb label", () => {
+      const menuItem = generateMenuRoute({
+        label: "Search",
+        group: { label: "Annotations", icon: ["fas", "home"] },
+      });
+      setup({ pageRoute: menuItem });
+      expect(spec.service.breadcrumbs.first()!.label).toBe("Search");
+    });
+
     it("should return breadcrumbs for a nested route", () => {
       setup({ pageRoute: childMenuItem });
       expect(spec.service.breadcrumbs).toEqual(
@@ -442,7 +453,10 @@ describe("MenuService", () => {
       validateLinks(
         (links, fullscreen) =>
           setup({ fullscreen, menuData: { actions: links } }),
-        () => spec.service.actionMenu.links,
+        () =>
+          spec.service.actionMenu.links as OrderedSet<
+            AnyMenuItem | MenuModalWithoutAction
+          >,
         [
           // @ts-ignore: TODO: remove once strict mode is fully enabled, see https://github.com/QutEcoacoustics/workbench-client/issues/2686
           { type: "menu link", createLink: generateMenuLink },
@@ -531,6 +545,46 @@ describe("MenuService", () => {
         const child2 = generateMenuRoute({ parent, label: "a", order: 1 });
         setLinks([child2, child1, parent]);
         assertLinks([parent, child2, child1]);
+      });
+    });
+
+    describe("groups", () => {
+      const group: LabelAndIcon = { label: "Group", icon: ["fas", "home"] };
+      const hidden = { predicate: () => false };
+
+      function assertGroups(
+        actions: (AnyMenuItem | MenuModalWithoutAction)[],
+        expected: any[]
+      ) {
+        setup({ menuData: { actions: List(actions) } });
+        expect(spec.service.actionMenu.links.toArray()).toEqual(expected);
+      }
+
+      it("should group items in the order they are defined", () => {
+        const first = generateMenuRoute({ label: "b", order: 2, group });
+        const link = generateMenuRoute({ order: 1 });
+        const second = generateMenuLink({ label: "a", order: 1, group });
+        assertGroups(
+          [first, link, second],
+          [menuGroup({ ...group, items: [first, second] }), link]
+        );
+      });
+
+      it("should remove hidden items from a group", () => {
+        const items = [generateMenuRoute({ group }), generateMenuLink({ group })];
+        assertGroups(
+          [...items, generateMenuRoute({ ...hidden, group })],
+          [menuGroup({ ...group, items })]
+        );
+      });
+
+      it("should not group a single visible item", () => {
+        const link = generateMenuRoute({ group });
+        assertGroups([link, generateMenuRoute({ ...hidden, group })], [link]);
+      });
+
+      it("should remove groups without any visible items", () => {
+        assertGroups([generateMenuRoute({ ...hidden, group })], []);
       });
     });
 

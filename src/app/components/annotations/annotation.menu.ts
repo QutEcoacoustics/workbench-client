@@ -3,7 +3,10 @@ import { regionMenuItem } from "@components/regions/regions.menus";
 import { pointMenuItem } from "@components/sites/points.menus";
 import { siteMenuItem } from "@components/sites/sites.menus";
 import { Category, menuRoute, MenuRoute } from "@interfaces/menusInterfaces";
-import { isLoggedInPredicate } from "src/app/app.menus";
+import {
+  annotationsGroup,
+  isLoggedInPredicate,
+} from "src/app/app.menus";
 import {
   annotationMapRoute,
   AnnotationRoute,
@@ -57,7 +60,8 @@ function makeAnnotationSearchMenuItem(
 ) {
   return menuRoute({
     icon: ["fas", "layer-group"],
-    label: "Search Annotations",
+    label: "Search",
+    group: annotationsGroup,
     tooltip: () => "(BETA) Search Annotations",
     route: annotationSearchRoute[subRoute],
     parent,
@@ -70,7 +74,8 @@ function makeAnnotationMapMenuItem(
 ) {
   return menuRoute({
     icon: ["fas", "bullseye"],
-    label: "Annotation Map",
+    label: "Map",
+    group: annotationsGroup,
     tooltip: () => "Annotation Map",
     route: annotationMapRoute[subRoute],
     parent,

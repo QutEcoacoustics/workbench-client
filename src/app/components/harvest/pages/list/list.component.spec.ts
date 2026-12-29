@@ -132,7 +132,7 @@ describe("ListComponent", () => {
     modalService?.dismissAll();
   });
 
-  assertPageInfo(HarvestListComponent, ["Recording Uploads", "All Recording Uploads"]);
+  assertPageInfo(HarvestListComponent, ["Uploads", "All Recording Uploads"]);
 
   it("should create", () => {
     setup(defaultProject, defaultHarvest);

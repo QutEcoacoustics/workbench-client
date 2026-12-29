@@ -2,7 +2,7 @@ import { retrieveResolvedModel } from "@baw-api/resolver-common";
 import { regionMenuItem } from "@components/regions/regions.menus";
 import { Category, menuItem, menuRoute } from "@interfaces/menusInterfaces";
 import { Site } from "@models/Site";
-import { defaultAnnotationDownloadIcon, isLoggedInPredicate } from "src/app/app.menus";
+import { defaultAnnotationDownloadIcon, isLoggedInPredicate, pointGroup } from "src/app/app.menus";
 import { pointRoute, pointsRoute } from "./points.routes";
 import {
   editSiteMenuItem,
@@ -45,7 +45,7 @@ export const pointAnnotationsMenuItem = menuItem({
 
 export const editPointMenuItem = menuRoute({
   ...editSiteMenuItem,
-  label: "Edit this point",
+  group: pointGroup,
   parent: pointMenuItem,
   route: pointMenuItem.route.add("edit"),
   tooltip: () => "Change the details for this point",
